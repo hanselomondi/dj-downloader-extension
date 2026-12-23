@@ -1,0 +1,18 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  --accent: #1db954;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  padding: 16px;
+}
+
+.app h1 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}

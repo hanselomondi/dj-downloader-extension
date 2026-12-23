@@ -1,0 +1,27 @@
+{
+  "config": {
+    "default": true,
+    // Long lines are fine in prose; Prettier handles wrapping.
+    "MD013": false,
+    // Linux and Windows sections of the install guide share step headings.
+    "MD024": { "siblings_only": true },
+    // Allow inline HTML for README badges and centred images.
+    "MD033": {
+      "allowed_elements": [
+        "p",
+        "strong",
+        "img",
+        "a",
+        "br",
+        "picture",
+        "source",
+        "details",
+        "summary",
+      ],
+    },
+    // README starts with a centred logo block, not a heading.
+    "MD041": false,
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["**/node_modules/**", "CHANGELOG.md", "extension/.output/**", "helper/.venv/**"],
+}

@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+CHANGELOG.md
+helper/
+extension/.output/
+extension/.wxt/
+extension/coverage/
+extension/playwright-report/
+extension/test-results/
+coverage/

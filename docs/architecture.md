@@ -1,0 +1,49 @@
+# Architecture
+
+This is the technical overview for contributors. For what CrateDigger does from a user's point of view, see the [README](../README.md).
+
+## Components
+
+```text
+open.spotify.com ─ content script "+ Crate" ─┐
+Markdown import ─ parser ────────────────────┤
+                                             ▼
+   Side panel (React) ⇄ background service worker ⇄ chrome.storage / IndexedDB (crate + history)
+                                             │ chrome.runtime.connectNative (JSON messages)
+                                             ▼
+   helper (Python): search (ytmusicapi) · download (yt-dlp) · convert + tag + cover art (ffmpeg) · scan folder
+                                             ▼
+                        <output folder>/<Song> (feat. X) - <Artists>.mp3
+```
+
+| Component                 | Location                                                      | Responsibility                                                                               |
+| ------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Side panel                | `extension/entrypoints/sidepanel/`, UI in `extension/src/ui/` | Crate, import, history and settings screens                                                  |
+| Background service worker | `extension/entrypoints/background.ts`                         | Owns the connection to the helper and passes messages between it and the UI                  |
+| Spotify content script    | `extension/entrypoints/spotify.content.ts`                    | Adds **+ Crate** buttons to open.spotify.com and reads title and artists from the page       |
+| Shared logic              | `extension/src/lib/`                                          | Parsing, filenames, duplicate detection, match scoring, protocol types. Pure and unit-tested |
+| Helper                    | `helper/src/cratedigger_helper/`                              | Search, download, conversion, tagging, folder scan, and registering itself with Chrome       |
+
+## Why a local helper?
+
+A Manifest V3 extension can't run programs, transcode audio or write to arbitrary folders. [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) is Chrome's supported way for an extension to talk to a program installed on the user's machine. Chrome starts the helper on demand and talks to it over stdin/stdout.
+
+The alternatives considered were automating third-party downloader websites (fragile and full of ads) and a hosted backend (YouTube often blocks server IPs, and it costs money to run). Both were rejected.
+
+## Key decisions
+
+- **Stable extension ID.** `manifest.key` in `extension/wxt.config.ts` pins the ID to `aoebllkjmoebbillpmigofagijhhcjph` even when the extension is loaded unpacked. The helper's Native Messaging manifest only accepts that ID (`allowed_origins`), so no other extension can drive it.
+- **No Spotify login.** The content script reads the DOM of a page the user already has open, so there's no OAuth and no Spotify developer app. All Spotify selectors live in one file, so it's quick to fix when Spotify changes its markup.
+- **Tagging through ffmpeg.** Metadata and cover art are written by yt-dlp's ffmpeg postprocessors rather than `mutagen` (GPL), which keeps the dependency tree compatible with the MIT licence.
+- **Versioned protocol.** The extension and helper exchange a protocol version on `ping`. A different MAJOR version means the side panel asks the user to update. See [protocol.md](protocol.md).
+- **Helper input is untrusted.** The helper accepts YouTube video IDs, never arbitrary URLs, and makes sure every output path stays inside the configured folder.
+
+## Testing strategy
+
+| Layer                           | Tooling                                              | Coverage rule                                   |
+| ------------------------------- | ---------------------------------------------------- | ----------------------------------------------- |
+| Extension logic and UI (`src/`) | Vitest, Testing Library, jsdom                       | 100%, enforced                                  |
+| Extension glue (`entrypoints/`) | Playwright, running the built extension in Chromium  | E2E tests; excluded from unit coverage          |
+| Helper                          | pytest, with yt-dlp, ytmusicapi and subprocess faked | 100% with branches, on Linux, macOS and Windows |
+
+E2E tests register a **fake helper** that returns canned responses, and load a local copy of Spotify's page structure, so CI never talks to Spotify or YouTube.

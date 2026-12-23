@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Extension build output
+extension/.output/
+extension/.wxt/
+extension/stats.html
+
+# Test and coverage output
+coverage/
+extension/coverage/
+extension/test-results/
+extension/playwright-report/
+extension/junit.xml
+helper/coverage.xml
+helper/htmlcov/
+helper/junit.xml
+.coverage
+.coverage.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets — never commit
+.env
+.env.*
+*.pem

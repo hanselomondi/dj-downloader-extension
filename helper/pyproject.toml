@@ -1,0 +1,78 @@
+[project]
+name = "cratedigger-helper"
+version = "0.0.0" # x-release-please-version
+description = "Local helper for the CrateDigger Chrome extension: searches YouTube Music, downloads, converts and tags songs."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Hansel Omondi" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Multimedia :: Sound/Audio",
+]
+dependencies = []
+
+[project.scripts]
+cratedigger-helper = "cratedigger_helper.main:main"
+
+[project.urls]
+Homepage = "https://github.com/hanselomondi/dj-downloader-extension"
+Issues = "https://github.com/hanselomondi/dj-downloader-extension/issues"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-github-actions-annotate-failures>=0.4.3",
+    "ruff>=0.17.8",
+]
+
+# ---------------------------------------------------------------- tooling
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "D203", "D213",   # conflicting docstring layout rules; we use D211 + D212
+  "COM812",         # conflicts with the formatter
+  "D100", "D104",   # module/package docstrings optional
+  "CPY001",         # licence lives in LICENSE, no per-file headers
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D", "PLR2004", "ANN", "INP001"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+  "--strict-markers",
+  "--cov=cratedigger_helper",
+  "--cov-branch",
+  "--cov-report=term-missing",
+  "--cov-fail-under=100",
+  "-m", "not network",
+]
+markers = ["network: hits the real network; run manually with `-m network`"]
+
+[tool.coverage.run]
+source = ["cratedigger_helper"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_also = ["if __name__ == .__main__.:"]

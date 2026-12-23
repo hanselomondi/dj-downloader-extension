@@ -1,0 +1,32 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "include-component-in-tag": false,
+  "pull-request-title-pattern": "chore(release): release${component} ${version}",
+  "bump-minor-pre-major": true,
+  "bump-patch-for-minor-pre-major": false,
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Bug fixes" },
+    { "type": "perf", "section": "Performance" },
+    { "type": "docs", "section": "Documentation" },
+    { "type": "refactor", "section": "Refactoring", "hidden": true },
+    { "type": "test", "section": "Tests", "hidden": true },
+    { "type": "ci", "section": "CI", "hidden": true },
+    { "type": "chore", "section": "Chores", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "package-name": "cratedigger",
+      "extra-files": [
+        { "type": "json", "path": "extension/package.json", "jsonpath": "$.version" },
+        { "type": "generic", "path": "helper/pyproject.toml" },
+        {
+          "type": "toml",
+          "path": "helper/uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='cratedigger-helper')].version"
+        }
+      ]
+    }
+  }
+}
