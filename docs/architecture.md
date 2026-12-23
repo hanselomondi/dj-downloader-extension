@@ -36,6 +36,10 @@ The alternatives considered were automating third-party downloader websites (fra
 - **No Spotify login.** The content script reads the DOM of a page the user already has open, so there's no OAuth and no Spotify developer app. All Spotify selectors live in one file, so it's quick to fix when Spotify changes its markup.
 - **Tagging through ffmpeg.** Metadata and cover art are written by yt-dlp's ffmpeg postprocessors rather than `mutagen` (GPL), which keeps the dependency tree compatible with the MIT licence.
 - **Versioned protocol.** The extension and helper exchange a protocol version on `ping`. A different MAJOR version means the side panel asks the user to update. See [protocol.md](protocol.md).
+- **YouTube's JavaScript challenges.** YouTube makes downloaders solve JavaScript challenges. The helper depends on `yt-dlp-ejs` (the solver) and `deno` (a JavaScript runtime installed from PyPI), so users don't install a runtime themselves.
+- **Tags must override yt-dlp's.** `FFmpegMetadata` takes the title from yt-dlp's `track` field, so the helper's `SetTagsPP` sets `track`, `title`, `artist` and `album`, and drops the long video description. The source URL stays in the `comment` tag. Cover art is the thumbnail cropped to a square. yt-dlp derives a post-processor's display name by dropping the class name's last two characters, so custom post-processor names end in `PP`.
+- **Nothing on stdout but results.** yt-dlp's output goes through Python `logging` to stderr, because stdout will carry Native Messaging frames in v0.3.0.
+- **Search wording matters.** YouTube Music ranks `Artist Title` (or Spotify's exact `Title (with X) Artist`) far better than `Title Artist`. The extension builds queries that way and scores candidates on artist and duration rather than trusting the first result.
 - **Helper input is untrusted.** The helper accepts YouTube video IDs, never arbitrary URLs, and makes sure every output path stays inside the configured folder.
 
 ## Testing strategy
