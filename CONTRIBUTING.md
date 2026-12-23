@@ -59,7 +59,7 @@ The git hooks run formatting, lint and commit-message checks on each commit, so 
 
 ## Commits and pull requests
 
-1. Fork the repository and create a branch from `main`: `feat/history-export`, `fix/feat-parsing`, `docs/windows-install`.
+1. Fork the repository and create a branch from **`develop`** (the default branch; `main` only receives releases): `feat/history-export`, `fix/feat-parsing`, `docs/windows-install`.
 2. Write commits using [Conventional Commits](https://www.conventionalcommits.org/):
 
    ```text
@@ -70,7 +70,7 @@ The git hooks run formatting, lint and commit-message checks on each commit, so 
    - **Scopes** (optional): `extension`, `helper`, `ci`, `docs`, `deps`, `release`, `repo`.
    - A breaking change adds `!` (`feat(helper)!: …`) and a `BREAKING CHANGE:` footer explaining how to migrate.
 
-3. Open a pull request against `main` and fill in the template. **The PR title must also follow Conventional Commits.** PRs are squash-merged, so the title becomes the commit on `main` and decides the next version number and changelog entry.
+3. Open a pull request into **`develop`** and fill in the template. **The PR title must also follow Conventional Commits.** PRs are squash-merged, so the title becomes the commit on `develop` and decides the next version number and changelog entry.
 4. Make sure the **CI gate** is green and resolve all review conversations.
 
 Keep PRs small and focused. One feature or fix per PR is easier to review and to revert.

@@ -1,9 +1,11 @@
 name: CI
 
+# Runs on every PR, whatever its target branch (feature → develop, develop → main),
+# and on pushes to the long-lived branches.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
   merge_group:
 
 permissions:
@@ -20,6 +22,7 @@ jobs:
   repo-lint:
     name: Repo lint (format, markdown, licence)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -38,6 +41,7 @@ jobs:
   ext-lint:
     name: Extension lint and types
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: extension
@@ -57,6 +61,7 @@ jobs:
   ext-test:
     name: Extension unit tests (100% coverage)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: extension
@@ -92,6 +97,7 @@ jobs:
   helper-lint:
     name: Helper lint and types
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: helper
@@ -113,8 +119,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # No macOS: free macOS runners are scarce and often time out in the queue.
+        # macOS-specific paths are unit-tested by simulating the platform.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: helper
@@ -148,6 +157,7 @@ jobs:
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: extension
@@ -175,6 +185,7 @@ jobs:
   build:
     name: Build release artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -191,13 +202,52 @@ jobs:
         working-directory: helper
         run: uv build
 
-  # The single required status check for the `main` ruleset (see docs/repo-settings.md).
+  # Only for PRs into main (production): required by the `main` ruleset alone, so it is
+  # deliberately not part of the CI gate (it is skipped on PRs into develop).
+  release-gate:
+    name: Release gate
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Pull request comes from develop
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != develop ]; then
+            echo "::error title=Release gate::Only develop can be merged into main (this PR is from '$HEAD_REF'). Merge your branch into develop first."
+            exit 1
+          fi
+      - name: Develop holds a prepared release, with nothing unreleased after it
+        run: |
+          # Newest first. ci/docs/test commits may follow the release; anything else
+          # (a feat, fix or chore) is unreleased and needs a new release first.
+          while read -r subject; do
+            if [[ "$subject" =~ ^(ci|docs|test)(\(.+\))?: ]]; then
+              continue
+            fi
+            if [[ "$subject" =~ ^chore\(release\):\ release\  ]]; then
+              echo "OK: $subject"
+              exit 0
+            fi
+            echo "::error title=Release gate::'$subject' landed on develop after the last prepared release. Merge the open release PR into develop first."
+            exit 1
+          done < <(git log --format=%s "origin/main..HEAD")
+          echo "::error title=Release gate::develop has no prepared release. Merge release-please's 'chore(release): release X.Y.Z' PR into develop first."
+          exit 1
+
+  # The single required status check for the `main` and `develop` rulesets (see docs/repo-settings.md).
   # It fails if any job above failed, was cancelled or was skipped.
   ci-gate:
     name: CI gate
     if: always()
     needs: [repo-lint, ext-lint, ext-test, helper-lint, helper-test, e2e, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check results of all jobs
         env:
