@@ -12,7 +12,11 @@ classifiers = [
   "Operating System :: OS Independent",
   "Topic :: Multimedia :: Sound/Audio",
 ]
-dependencies = []
+dependencies = [
+    "yt-dlp-ejs>=0.9.0",
+    "yt-dlp[deno]>=2026.12.12",
+    "ytmusicapi>=1.12.4",
+]
 
 [project.scripts]
 cratedigger-helper = "cratedigger_helper.main:main"
@@ -55,6 +59,11 @@ ignore = [
 strict = true
 python_version = "3.12"
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+# yt-dlp ships no type hints; its few entry points are wrapped in typed Protocols.
+module = ["yt_dlp", "yt_dlp.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

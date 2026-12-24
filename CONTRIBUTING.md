@@ -52,7 +52,7 @@ CI enforces all of these; a pull request can't merge until the **CI gate** check
 - **100% test coverage** (lines, branches, functions) for the extension's `src/` and the whole helper. If CI fails on coverage, the job summary lists the files and line numbers that aren't covered. Add tests rather than exclusions.
   - The only code excluded is thin glue in `extension/entrypoints/` that just wires Chrome APIs to code in `src/`. It's tested end to end with Playwright instead. Keep logic out of entrypoints.
 - **Lint and format clean:** ESLint (strict, type-checked), Prettier, Ruff and mypy `--strict`, with zero warnings.
-- **Tests don't touch the network:** fake YouTube and Spotify at module boundaries. Tests that genuinely need the network are marked `@pytest.mark.network` and don't run in CI.
+- **Tests don't touch the network:** fake YouTube and Spotify at module boundaries. Tests that genuinely need the network are marked `@pytest.mark.network` and don't run in CI; run them before touching search or download code with `uv run pytest -m network --no-cov`.
 - **Docs stay current:** if you change behaviour users see, update the README or `docs/`. If you change messages between the extension and helper, update [docs/protocol.md](docs/protocol.md).
 
 The git hooks run formatting, lint and commit-message checks on each commit, so most problems are caught before you push.
