@@ -1,8 +1,13 @@
-"""Command-line entry point: ``cratedigger-helper search|download|scan``."""
+"""Command-line entry point: ``cratedigger-helper search|download|scan|install|uninstall``.
+
+When Chrome starts the helper it passes the extension's origin as the first
+argument; the helper then runs as a Native Messaging host instead (see host.py).
+"""
 
 import argparse
 import json
 import logging
+import shutil
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
@@ -13,11 +18,14 @@ from cratedigger_helper import PROTOCOL_VERSION, __version__
 from cratedigger_helper.download import BITRATES_KBPS, DownloadRequest, Stage, download
 from cratedigger_helper.errors import HelperError
 from cratedigger_helper.filename import Track, split_names
+from cratedigger_helper.host import run_host
+from cratedigger_helper.install import find_executable, install, uninstall
 from cratedigger_helper.scan import scan
 from cratedigger_helper.search import MAX_LIMIT, SearchResult, search
 
 EXIT_OK = 0
 EXIT_ERROR = 1
+CHROME_ORIGIN_PREFIX = "chrome-extension://"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -68,6 +76,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_scan.add_argument("--no-tags", action="store_true", help="use file names only (faster)")
     p_scan.add_argument("--json", action="store_true", help="print JSON")
     p_scan.set_defaults(handler=_cmd_scan)
+
+    p_install = commands.add_parser("install", help="register the helper with Chrome and friends")
+    p_install.add_argument(
+        "--executable", type=Path, help="helper command to register (default: this one)"
+    )
+    p_install.set_defaults(handler=_cmd_install)
+
+    p_uninstall = commands.add_parser("uninstall", help="remove the helper's browser registration")
+    p_uninstall.set_defaults(handler=_cmd_uninstall)
     return parser
 
 
@@ -75,10 +92,13 @@ def main(
     argv: Sequence[str] | None = None, *, stdout: TextIO | None = None, stderr: TextIO | None = None
 ) -> int:
     """Run the CLI and return a process exit code."""
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0].startswith(CHROME_ORIGIN_PREFIX):
+        return run_host()
     out = stdout or sys.stdout
     err = stderr or sys.stderr
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(arguments)
     _configure_logging(args.verbose, err)
     handler: Callable[[argparse.Namespace, TextIO, TextIO], None] | None = getattr(
         args, "handler", None
@@ -140,6 +160,22 @@ def _cmd_scan(args: argparse.Namespace, out: TextIO, _err: TextIO) -> None:
     for f in files:
         print(f"{f.track.display_name}  ({f.source}: {f.path.name})", file=out)
     print(f"{len(files)} songs found.", file=out)
+
+
+def _cmd_install(args: argparse.Namespace, out: TextIO, err: TextIO) -> None:
+    executable = args.executable.resolve() if args.executable else find_executable()
+    for line in install(executable):
+        print(line, file=out)
+    print(f"Registered {executable}", file=out)
+    print("Restart Chrome completely for it to notice the helper.", file=out)
+    if shutil.which("ffmpeg") is None:
+        print("warning: ffmpeg isn't installed; downloads will fail until it is.", file=err)
+
+
+def _cmd_uninstall(_args: argparse.Namespace, out: TextIO, _err: TextIO) -> None:
+    done = uninstall()
+    for line in done or ["Nothing to remove: the helper wasn't registered."]:
+        print(line, file=out)
 
 
 def _progress_printer(err: TextIO) -> Callable[[Stage, float], None]:

@@ -36,6 +36,12 @@ class DownloadFailedError(HelperError):
     code = "download_failed"
 
 
+class CancelledError(HelperError):
+    """The user cancelled the download."""
+
+    code = "cancelled"
+
+
 class FfmpegMissingError(HelperError):
     """ffmpeg isn't installed or isn't on PATH."""
 

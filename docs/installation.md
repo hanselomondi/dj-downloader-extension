@@ -9,7 +9,7 @@ CrateDigger has two parts, and you need both:
 
 Chrome starts the helper automatically when the extension needs it. You never open it yourself.
 
-> **Status:** CrateDigger is in early development. The helper's `install` command arrives in **v0.3.0** and the full download flow in **v0.5.0**. Until then, these steps describe how installation will work.
+> **Status:** CrateDigger is in early development. The helper, including `cratedigger-helper install`, works today. The extension's side panel and download flow arrive in later releases, so the extension steps describe how installation will work.
 
 - [Linux and macOS](#linux-and-macos)
 - [Windows](#windows)
@@ -40,10 +40,12 @@ uv tool install ~/Downloads/cratedigger_helper-X.Y.Z-py3-none-any.whl
 cratedigger-helper install
 ```
 
-`cratedigger-helper install` registers the helper with Chrome and Chromium so the extension is allowed to talk to it. It writes a small file called `com.cratedigger.helper.json` to:
+`cratedigger-helper install` registers the helper so the extension is allowed to talk to it, and only the CrateDigger extension. It writes a small file called `com.cratedigger.helper.json` for each supported browser you have installed (Google Chrome, Chromium, Brave and Microsoft Edge; Chrome's location if none are found yet):
 
-- Linux: `~/.config/google-chrome/NativeMessagingHosts/` and `~/.config/chromium/NativeMessagingHosts/`
-- macOS: `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/` (and the Chromium equivalent)
+- Linux: `~/.config/<browser>/NativeMessagingHosts/`, e.g. `~/.config/google-chrome/NativeMessagingHosts/`
+- macOS: `~/Library/Application Support/<browser>/NativeMessagingHosts/`, e.g. `…/Google/Chrome/NativeMessagingHosts/`
+
+Install a new browser later? Run `cratedigger-helper install` again.
 
 If the `cratedigger-helper` command isn't found, run `uv tool update-shell`, open a new terminal and try again.
 
@@ -86,8 +88,8 @@ cratedigger-helper install
 
 On Windows, `cratedigger-helper install`:
 
-- writes `com.cratedigger.helper.json` and a small launcher (`cratedigger-helper.bat`) to `%LOCALAPPDATA%\CrateDigger\`
-- adds a registry entry for your user only, so no administrator rights are needed: `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\com.cratedigger.helper`
+- writes `com.cratedigger.helper.json` to `%LOCALAPPDATA%\CrateDigger\`
+- adds registry entries for your user only, so no administrator rights are needed: `HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\com.cratedigger.helper`, plus the matching keys for Chromium, Brave and Microsoft Edge
 
 If `cratedigger-helper` isn't recognised, run `uv tool update-shell`, reopen PowerShell and try again.
 
@@ -125,12 +127,14 @@ Then click **Remove** on CrateDigger in `chrome://extensions`. Your downloaded m
 
 ## Troubleshooting
 
-| Symptom                                       | Fix                                                                                                                                                                  |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Settings says **Helper not found**            | Run `cratedigger-helper install` again, then restart Chrome completely (all windows)                                                                                 |
-| **Helper outdated** or **Extension outdated** | Update both parts to the same release (see [Updating](#updating))                                                                                                    |
-| Downloads fail with _ffmpeg not found_        | Install ffmpeg (see prerequisites), then restart Chrome                                                                                                              |
-| Downloads suddenly fail for every song        | YouTube changed something. Update the helper to the latest release, which includes a newer download engine                                                           |
-| No **+ Crate** buttons on Spotify             | The buttons only appear on the web player at [open.spotify.com](https://open.spotify.com) in Chrome, not in the Spotify desktop app. Reload the tab after installing |
+| Symptom                                       | Fix                                                                                                                                                                                |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Settings says **Helper not found**            | Run `cratedigger-helper install` again, then restart Chrome completely (all windows)                                                                                               |
+| Something else went wrong                     | Check the helper's log file: `~/.local/state/cratedigger/helper.log` (Linux), `~/Library/Logs/CrateDigger/helper.log` (macOS) or `%LOCALAPPDATA%\CrateDigger\helper.log` (Windows) |
+| Using Chromium from Snap or Flatpak           | Sandboxed browsers can't start helper programs. Use a regular (deb/rpm) Chrome or Chromium                                                                                         |
+| **Helper outdated** or **Extension outdated** | Update both parts to the same release (see [Updating](#updating))                                                                                                                  |
+| Downloads fail with _ffmpeg not found_        | Install ffmpeg (see prerequisites), then restart Chrome                                                                                                                            |
+| Downloads suddenly fail for every song        | YouTube changed something. Update the helper to the latest release, which includes a newer download engine                                                                         |
+| No **+ Crate** buttons on Spotify             | The buttons only appear on the web player at [open.spotify.com](https://open.spotify.com) in Chrome, not in the Spotify desktop app. Reload the tab after installing               |
 
 Still stuck? [Open an issue](https://github.com/hanselomondi/dj-downloader-extension/issues/new/choose) with your operating system, the versions shown in Settings, and what you tried.

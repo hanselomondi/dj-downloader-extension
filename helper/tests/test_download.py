@@ -1,11 +1,12 @@
 import logging
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
 import pytest
-from yt_dlp.utils import DownloadError
+from yt_dlp.utils import DownloadCancelled, DownloadError
 
 from cratedigger_helper.download import (
     DownloadRequest,
@@ -17,6 +18,7 @@ from cratedigger_helper.download import (
     download,
 )
 from cratedigger_helper.errors import (
+    CancelledError,
     DownloadFailedError,
     FfmpegMissingError,
     InvalidRequestError,
@@ -49,11 +51,13 @@ class FakeYDL:
         events: list[tuple[str, dict[str, Any]]] | None = None,
         info: dict[str, Any] | None = None,
         error: Exception | None = None,
+        creates: list[str] | None = None,
     ) -> None:
         self.options = options
         self.events = events or []
         self.info = info if info is not None else {}
         self.error = error
+        self.creates = creates or []
         self.postprocessors: list[tuple[Any, str]] = []
         self.urls: list[str] = []
         FakeYDL.instances.append(self)
@@ -75,6 +79,9 @@ class FakeYDL:
     def extract_info(self, url: str, download: bool = True) -> dict[str, Any]:  # noqa: FBT001, FBT002
         assert download
         self.urls.append(url)
+        folder = Path(self.options["outtmpl"]).parent
+        for name in self.creates:  # yt-dlp's temporary files
+            (folder / name).write_bytes(b"partial")
         if self.error:
             raise self.error
         for kind, status in self.events:
@@ -252,3 +259,71 @@ def test_yt_dlp_logger_routes_to_logging(caplog: pytest.LogCaptureFixture) -> No
     log.warning("w")
     log.error("e")
     assert [r.levelname for r in caplog.records] == ["DEBUG", "INFO", "WARNING", "ERROR"]
+
+
+class TestCancel:
+    def test_cancelled_before_start(self, tmp_path: Path) -> None:
+        cancel = threading.Event()
+        cancel.set()
+        with pytest.raises(CancelledError) as exc:
+            download(request(tmp_path), ydl_factory=factory(), which=has_ffmpeg, cancel=cancel)
+        assert exc.value.code == "cancelled"
+        assert FakeYDL.instances == []
+
+    def test_cancel_mid_download_removes_only_new_files(self, tmp_path: Path) -> None:
+        keep = tmp_path / f"{STEM}.flac"  # the user's own file with the same name
+        keep.write_bytes(b"mine")
+        unrelated = tmp_path / "Other - Song.webm.part"
+        unrelated.write_bytes(b"other job")
+        cancel = threading.Event()
+        events: list[tuple[str, dict[str, Any]]] = [
+            ("progress", {"status": "downloading", "downloaded_bytes": 10, "total_bytes": 100}),
+            ("progress", {"status": "downloading", "downloaded_bytes": 20, "total_bytes": 100}),
+        ]
+        seen: list[float] = []
+
+        def on_progress(_stage: Stage, pct: float) -> None:
+            seen.append(pct)
+            cancel.set()  # the user clicks cancel after the first update
+
+        with pytest.raises(CancelledError):
+            download(
+                request(tmp_path),
+                on_progress,
+                ydl_factory=factory(events=events, creates=[f"{STEM}.webm.part", f"{STEM}.jpg"]),
+                which=has_ffmpeg,
+                cancel=cancel,
+            )
+        assert seen == [10.0]
+        assert sorted(p.name for p in tmp_path.iterdir()) == sorted([keep.name, unrelated.name])
+
+    def test_cancel_without_progress_callback(self, tmp_path: Path) -> None:
+        cancel = threading.Event()
+        cancel.set()
+        options = build_options(request(tmp_path), STEM, None, cancel)
+        with pytest.raises(DownloadCancelled):
+            options["postprocessor_hooks"][0]({"status": "started", "postprocessor": "Metadata"})
+        cancel.clear()
+        options["progress_hooks"][0]({"status": "finished"})  # reported to nobody, no error
+
+    def test_partial_file_that_cannot_be_removed_is_logged(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        def refuse(*_args: object, **_kwargs: object) -> None:
+            msg = "locked"
+            raise PermissionError(msg)
+
+        monkeypatch.setattr(Path, "unlink", refuse)
+        events: list[tuple[str, dict[str, Any]]] = [("progress", {"status": "downloading"})]
+        fake_factory = factory(events=events, creates=[f"{STEM}.webm.part"])
+        cancel = threading.Event()  # set once yt-dlp has started, so a partial file exists
+
+        def start_then_cancel(options: dict[str, Any]) -> FakeYDL:
+            cancel.set()
+            return fake_factory(options)
+
+        with pytest.raises(CancelledError):
+            download(
+                request(tmp_path), ydl_factory=start_then_cancel, which=has_ffmpeg, cancel=cancel
+            )
+        assert "Couldn't remove partial file" in caplog.text
