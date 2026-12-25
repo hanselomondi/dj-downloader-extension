@@ -7,9 +7,13 @@ test('loads with the pinned extension ID', ({ extensionId }) => {
   expect(extensionId).toBe(PINNED_EXTENSION_ID);
 });
 
-test('side panel renders the empty crate', async ({ context, extensionId }) => {
+test('side panel renders the empty crate and finds the helper', async ({
+  context,
+  extensionId,
+}) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await expect(page.getByRole('heading', { name: 'CrateDigger' })).toBeVisible();
   await expect(page.getByText(/your crate is empty/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Helper connected' })).toBeVisible();
 });

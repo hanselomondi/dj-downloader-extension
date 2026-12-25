@@ -16,13 +16,13 @@ Markdown import ─ parser ─────────────────�
                         <output folder>/<Song> (feat. X) - <Artists>.mp3
 ```
 
-| Component                 | Location                                                      | Responsibility                                                                               |
-| ------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Side panel                | `extension/entrypoints/sidepanel/`, UI in `extension/src/ui/` | Crate, import, history and settings screens                                                  |
-| Background service worker | `extension/entrypoints/background.ts`                         | Owns the connection to the helper and passes messages between it and the UI                  |
-| Spotify content script    | `extension/entrypoints/spotify.content.ts`                    | Adds **+ Crate** buttons to open.spotify.com and reads title and artists from the page       |
-| Shared logic              | `extension/src/lib/`                                          | Parsing, filenames, duplicate detection, match scoring, protocol types. Pure and unit-tested |
-| Helper                    | `helper/src/cratedigger_helper/`                              | Search, download, conversion, tagging, folder scan, and registering itself with Chrome       |
+| Component                 | Location                                                                    | Responsibility                                                                               |
+| ------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Side panel                | `extension/entrypoints/sidepanel/`, UI in `extension/src/ui/`               | Crate, import, history and settings screens                                                  |
+| Background service worker | `extension/entrypoints/background.ts`, logic in `extension/src/background/` | Owns the connection to the helper and passes messages between it and the UI                  |
+| Spotify content script    | `extension/entrypoints/spotify.content.ts`                                  | Adds **+ Crate** buttons to open.spotify.com and reads title and artists from the page       |
+| Shared logic              | `extension/src/lib/`                                                        | Parsing, filenames, duplicate detection, match scoring, protocol types. Pure and unit-tested |
+| Helper                    | `helper/src/cratedigger_helper/`                                            | Search, download, conversion, tagging, folder scan, and registering itself with Chrome       |
 
 ## Why a local helper?
 
@@ -42,6 +42,8 @@ The alternatives considered were automating third-party downloader websites (fra
 - **One host, concurrent requests.** The host reads requests on the main thread and runs search, download and scan on a thread pool, writing every frame under one lock. `ping` and `cancel` never wait behind a download. Cancelling sets an event that the yt-dlp progress hooks check; they raise yt-dlp's own `DownloadCancelled`, and only the files that download created are removed.
 - **Registry code is tested where it runs.** The Windows-only registry adapter is excluded from coverage on other OSes with `coverage-conditional-plugin`, and the Windows CI job runs it against the real registry. Every OS still reaches 100%.
 - **Search wording matters.** YouTube Music ranks `Artist Title` (or Spotify's exact `Title (with X) Artist`) far better than `Title Artist`. The extension builds queries that way and scores candidates on artist and duration rather than trusting the first result.
+- **The background worker owns the helper connection.** `HelperConnection` (`extension/src/lib/helper.ts`) opens the port on first use, matches replies to requests by `requestId`, and closes the port after 30 seconds with nothing in flight. An open native port keeps the service worker alive, so closing it lets both the helper and the worker sleep. When the port drops, Chrome's `lastError` tells the side panel whether the helper is missing, blocked, or crashed.
+- **Chrome is passed in, not imported.** Code in `src/` takes the small part of `chrome` it uses as an interface (`NativePort`, `BackgroundChrome`, `PanelChrome`), so it's unit-tested with fakes and each entrypoint is a line or two.
 - **Helper input is untrusted.** The helper accepts YouTube video IDs, never arbitrary URLs, and makes sure every output path stays inside the configured folder.
 
 ## Testing strategy
@@ -52,4 +54,4 @@ The alternatives considered were automating third-party downloader websites (fra
 | Extension glue (`entrypoints/`) | Playwright, running the built extension in Chromium  | E2E tests; excluded from unit coverage          |
 | Helper                          | pytest, with yt-dlp, ytmusicapi and subprocess faked | 100% with branches, on Linux, macOS and Windows |
 
-E2E tests register a **fake helper** that returns canned responses, and load a local copy of Spotify's page structure, so CI never talks to Spotify or YouTube.
+E2E tests register a **fake helper** (`extension/e2e/fake-helper.js`) that returns canned responses. It's registered in the test browser's own profile, `<user-data-dir>/NativeMessagingHosts`, which Chromium reads on Linux, so tests never touch your real browser setup. Tests for the Spotify button will load a local copy of Spotify's page structure, so CI never talks to Spotify or YouTube.

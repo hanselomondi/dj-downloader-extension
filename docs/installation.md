@@ -9,7 +9,7 @@ CrateDigger has two parts, and you need both:
 
 Chrome starts the helper automatically when the extension needs it. You never open it yourself.
 
-> **Status:** CrateDigger is in early development. The helper, including `cratedigger-helper install`, works today. The extension's side panel and download flow arrive in later releases, so the extension steps describe how installation will work.
+> **Status:** CrateDigger is in early development. The helper, including `cratedigger-helper install`, works today, and the extension's **Settings** tab checks that it's connected. Collecting and downloading songs from the side panel arrive in later releases.
 
 - [Linux and macOS](#linux-and-macos)
 - [Windows](#windows)

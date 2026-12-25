@@ -6,6 +6,8 @@
 
 Chrome [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging). The background service worker keeps one port open with `chrome.runtime.connectNative('com.cratedigger.helper')`. Chrome starts the helper with the extension's origin as its first argument (`chrome-extension://aoebllkjmoebbillpmigofagijhhcjph/`), which is how `cratedigger-helper` knows to run as a host rather than as a CLI.
 
+The extension opens the port on first use and closes it after 30 seconds with nothing in flight, which ends the helper process; the next request starts it again.
+
 Each message is UTF-8 JSON preceded by its length as a 32-bit unsigned integer in native byte order. Chrome caps helper → extension messages at 1 MiB, and extension → helper messages at 64 MiB. A malformed frame makes the helper send one `error` with `requestId: null` and exit; the extension should reconnect.
 
 The helper handles requests concurrently. `ping` and `cancel` are answered at once, even while downloads run. Replies to different requests can arrive in any order, so match them on `requestId` (and `jobId` for downloads).
