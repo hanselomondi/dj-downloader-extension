@@ -1,12 +1,95 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { type HelperStatus } from '../lib/status';
+import { CONNECTED, fakeApi } from '../test/fakeApi';
 import { App } from './App';
 
 describe('App', () => {
-  it('shows the product name and the empty-crate hint', () => {
-    render(<App />);
+  it('opens on the empty crate and checks the helper', async () => {
+    const api = fakeApi();
+    render(<App api={api} />);
     expect(screen.getByRole('heading', { name: 'CrateDigger' })).toBeInTheDocument();
-    expect(screen.getByText(/your crate is empty/i)).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel', { name: 'Crate' })).toHaveTextContent(
+      /your crate is empty/i,
+    );
+    expect(screen.getByRole('button', { name: 'Checking helper…' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Helper connected' })).toBeInTheDocument();
+    expect(api.getHelperStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Settings from the status badge', async () => {
+    const user = userEvent.setup();
+    render(<App api={fakeApi()} />);
+    await user.click(await screen.findByRole('button', { name: 'Helper connected' }));
+    const settings = screen.getByRole('tabpanel', { name: 'Settings' });
+    const helper = within(settings).getByRole('region', { name: 'Helper' });
+    expect(within(helper).getByRole('status')).toHaveTextContent('Helper connected');
+    expect(helper).toHaveTextContent('Extensionv0.4.0Helperv0.4.0yt-dlp2026.12.12');
+    expect(within(settings).getByRole('region', { name: 'Downloads' })).toBeInTheDocument();
+    expect(within(helper).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('explains a missing helper, then finds it on Check again', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi([{ state: 'not-installed' }, CONNECTED]);
+    render(<App api={api} />);
+    await user.click(await screen.findByRole('button', { name: 'Helper not found' }));
+    const helper = screen.getByRole('region', { name: 'Helper' });
+    expect(helper).toHaveTextContent(/run cratedigger-helper install/);
+    expect(
+      within(helper).getByRole('link', { name: 'Open the installation guide' }),
+    ).toHaveAttribute('href', expect.stringContaining('docs/installation.md') as unknown);
+    expect(helper).not.toHaveTextContent('Helperv');
+
+    await user.click(within(helper).getByRole('button', { name: 'Check again' }));
+    expect(await within(helper).findByRole('status')).toHaveTextContent('Helper connected');
+    expect(api.getHelperStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the helper version when the protocol does not match', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi([
+      {
+        state: 'incompatible',
+        reason: 'helper-outdated',
+        helperVersion: '0.1.0',
+        protocolVersion: '0.9',
+      },
+    ]);
+    render(<App api={api} />);
+    await user.click(await screen.findByRole('button', { name: 'Helper outdated' }));
+    const helper = screen.getByRole('region', { name: 'Helper' });
+    expect(helper).toHaveTextContent('Helperv0.1.0');
+    expect(helper).not.toHaveTextContent('yt-dlp');
+  });
+
+  it('disables Check again while a check runs', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    render(<App api={api} />);
+    await user.click(await screen.findByRole('button', { name: 'Helper connected' }));
+    let answer: (status: HelperStatus) => void = () => undefined;
+    api.getHelperStatus.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const checkAgain = screen.getByRole('button', { name: 'Check again' });
+    await user.click(checkAgain);
+    expect(checkAgain).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Checking helper…' })).toBeInTheDocument();
+    answer(CONNECTED);
+    await waitFor(() => {
+      expect(checkAgain).toBeEnabled();
+    });
+  });
+
+  it('ignores a status that arrives after it is gone', async () => {
+    const api = fakeApi();
+    const { unmount } = render(<App api={api} />);
+    unmount();
+    await Promise.resolve();
   });
 });

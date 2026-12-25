@@ -43,7 +43,7 @@ Common commands:
 | Type check            | `pnpm typecheck`                                    | `uv run mypy`                      |
 | End-to-end tests      | `pnpm build && pnpm e2e`                            | —                                  |
 
-The first E2E run needs a browser: `pnpm exec playwright install chromium`.
+The first E2E run needs a browser: `pnpm exec playwright install chromium`. E2E tests run on Linux and use a fake helper, so you don't need the real one installed.
 
 ## Standards every change must meet
 
