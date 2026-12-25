@@ -11,6 +11,7 @@ Behaviour proven against real YouTube in Phase 1's smoke test:
 
 import logging
 import shutil
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
@@ -19,9 +20,10 @@ from typing import Any, Literal, Protocol
 
 from yt_dlp import YoutubeDL
 from yt_dlp.postprocessor.common import PostProcessor
-from yt_dlp.utils import DownloadError
+from yt_dlp.utils import DownloadCancelled, DownloadError
 
 from cratedigger_helper.errors import (
+    CancelledError,
     DownloadFailedError,
     FfmpegMissingError,
     InvalidRequestError,
@@ -114,8 +116,13 @@ def download(
     *,
     ydl_factory: YoutubeDLFactory | None = None,
     which: Callable[[str], str | None] = shutil.which,
+    cancel: threading.Event | None = None,
 ) -> DownloadResult:
-    """Download, convert and tag one song. Returns the final file path."""
+    """Download, convert and tag one song. Returns the final file path.
+
+    Setting ``cancel`` stops the download at the next progress update, removes the
+    partial files this download created, and raises :class:`CancelledError`.
+    """
     _validate(request)
     if which("ffmpeg") is None:
         msg = "ffmpeg isn't installed or isn't on PATH. See docs/installation.md."
@@ -127,13 +134,21 @@ def download(
         logger.info("%s already exists; skipping download", target)
         return DownloadResult(target, skipped=True)
 
-    options = build_options(request, stem, on_progress)
+    options = build_options(request, stem, on_progress, cancel)
     factory: YoutubeDLFactory = ydl_factory or YoutubeDL
     url = f"https://music.youtube.com/watch?v={request.video_id}"
+    if cancel is not None and cancel.is_set():
+        msg = "Download cancelled"
+        raise CancelledError(msg)
+    existing = _files_named(target.parent, stem)
     try:
         with factory(options) as ydl:
             ydl.add_post_processor(SetTagsPP(request.track, request.album), when="pre_process")
             info = ydl.extract_info(url, download=True)
+    except DownloadCancelled as exc:
+        _remove_new_files(target.parent, stem, existing)
+        msg = "Download cancelled"
+        raise CancelledError(msg) from exc
     except DownloadError as exc:
         raise DownloadFailedError(_clean_error(str(exc))) from exc
 
@@ -141,7 +156,10 @@ def download(
 
 
 def build_options(
-    request: DownloadRequest, stem: str, on_progress: ProgressCallback | None
+    request: DownloadRequest,
+    stem: str,
+    on_progress: ProgressCallback | None,
+    cancel: threading.Event | None = None,
 ) -> dict[str, Any]:
     """Build yt-dlp options for this request."""
     template = str(request.output_dir.resolve() / f"{stem.replace('%', '%%')}.%(ext)s")
@@ -172,9 +190,10 @@ def build_options(
         options["merge_output_format"] = "mp4"
     postprocessors += [{"key": "FFmpegMetadata", "add_metadata": True}, {"key": "EmbedThumbnail"}]
     options["postprocessors"] = postprocessors
-    if on_progress is not None:
-        options["progress_hooks"] = [_download_hook(on_progress)]
-        options["postprocessor_hooks"] = [_postprocessor_hook(on_progress)]
+    if on_progress is not None or cancel is not None:
+        report = on_progress or _ignore_progress
+        options["progress_hooks"] = [_cancellable(_download_hook(report), cancel)]
+        options["postprocessor_hooks"] = [_cancellable(_postprocessor_hook(report), cancel)]
     return options
 
 
@@ -216,6 +235,38 @@ def _postprocessor_hook(on_progress: ProgressCallback) -> Callable[[dict[str, An
             on_progress(*progress)
 
     return hook
+
+
+def _ignore_progress(_stage: Stage, _percent: float) -> None:
+    return None
+
+
+def _cancellable(
+    hook: Callable[[dict[str, Any]], None], cancel: threading.Event | None
+) -> Callable[[dict[str, Any]], None]:
+    """Wrap a yt-dlp hook so it stops the download once ``cancel`` is set."""
+
+    def wrapped(status: dict[str, Any]) -> None:
+        if cancel is not None and cancel.is_set():
+            raise DownloadCancelled
+        hook(status)
+
+    return wrapped
+
+
+def _files_named(folder: Path, stem: str) -> set[Path]:
+    """Files whose name is ``stem.<anything>`` (yt-dlp's temporary and final files)."""
+    prefix = f"{stem}."
+    return {p for p in folder.iterdir() if p.name.startswith(prefix)}
+
+
+def _remove_new_files(folder: Path, stem: str, existing: set[Path]) -> None:
+    """Delete what this download created; never touch files that were already there."""
+    for path in _files_named(folder, stem) - existing:
+        try:
+            path.unlink()
+        except OSError as exc:
+            logger.warning("Couldn't remove partial file %s: %s", path, exc)
 
 
 def _final_path(info: dict[str, Any], expected: Path) -> Path:

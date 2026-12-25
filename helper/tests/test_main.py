@@ -195,3 +195,60 @@ def test_helper_errors_become_exit_code_1(monkeypatch: pytest.MonkeyPatch, tmp_p
 def test_verbosity(flags: list[str], level: int) -> None:
     run(flags)
     assert logging.getLogger().level == level
+
+
+class TestChromeLaunch:
+    def test_origin_argument_starts_the_host(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("cratedigger_helper.main.run_host", lambda: 7)
+        assert main(["chrome-extension://aoebllkjmoebbillpmigofagijhhcjph/"]) == 7
+
+    def test_windows_parent_window_argument_is_tolerated(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("cratedigger_helper.main.run_host", lambda: 0)
+        assert main(["chrome-extension://x/", "--parent-window=1234"]) == 0
+
+    def test_reads_sys_argv_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("cratedigger_helper.main.run_host", lambda: 3)
+        monkeypatch.setattr("sys.argv", ["cratedigger-helper", "chrome-extension://x/"])
+        assert main() == 3
+
+
+class TestInstall:
+    def test_registers_this_command(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        exe = tmp_path / "cratedigger-helper"
+        monkeypatch.setattr("cratedigger_helper.main.find_executable", lambda: exe)
+        monkeypatch.setattr(
+            "cratedigger_helper.main.install", lambda path: [f"Wrote manifest for {path}"]
+        )
+        monkeypatch.setattr("cratedigger_helper.main.shutil.which", lambda _n: "/usr/bin/ffmpeg")
+        code, out, err = run(["install"])
+        assert code == EXIT_OK
+        assert out.splitlines() == [
+            f"Wrote manifest for {exe}",
+            f"Registered {exe}",
+            "Restart Chrome completely for it to notice the helper.",
+        ]
+        assert err == ""
+
+    def test_explicit_executable_and_missing_ffmpeg(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        seen: list[Path] = []
+
+        def fake_install(path: Path) -> list[str]:
+            seen.append(path)
+            return []
+
+        monkeypatch.setattr("cratedigger_helper.main.install", fake_install)
+        monkeypatch.setattr("cratedigger_helper.main.shutil.which", lambda _n: None)
+        code, _, err = run(["install", "--executable", str(tmp_path / "x")])
+        assert code == EXIT_OK
+        assert seen == [(tmp_path / "x").resolve()]
+        assert "ffmpeg isn't installed" in err
+
+    def test_uninstall(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr("cratedigger_helper.main.uninstall", lambda: ["Removed a"])
+        assert run(["uninstall"])[1] == "Removed a\n"
+        monkeypatch.setattr("cratedigger_helper.main.uninstall", list)
+        assert "Nothing to remove" in run(["uninstall"])[1]
