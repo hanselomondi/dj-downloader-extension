@@ -24,11 +24,14 @@ export interface CrateItem {
   /** True when the file was already in the folder, so nothing was downloaded. */
   skipped: boolean;
   error: string | null;
+  /** A song in the library that this may be another version of, as `Song - Artist`. */
+  similarTo?: string;
 }
 
 /** Changes the side panel asks the background worker to make. */
 export type CrateCommand =
-  | { action: 'add'; tracks: Track[] }
+  /** `force` adds songs even if the library already has them. */
+  | { action: 'add'; tracks: Track[]; force?: boolean }
   | { action: 'remove'; ids: string[] }
   | { action: 'match'; ids?: string[] }
   | { action: 'choose'; id: string; videoId: string }
@@ -41,6 +44,10 @@ export interface AddResult {
   added: number;
   /** Songs already in the crate, or listed twice. */
   duplicates: number;
+  /** Songs skipped because the library already has them. */
+  owned: number;
+  /** Songs added but flagged as possibly another version of one you have. */
+  similar: number;
 }
 
 export interface DownloadStart {

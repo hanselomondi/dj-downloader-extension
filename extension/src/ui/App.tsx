@@ -4,13 +4,14 @@ import { type HelperStatus } from '../lib/status';
 import { type PanelApi } from './api';
 import { CratePanel } from './CratePanel';
 import { HelperStatusCard } from './HelperStatusCard';
+import { HistoryPanel } from './HistoryPanel';
 import { describeStatus } from './helperStatusText';
 import { ImportPanel } from './ImportPanel';
 import { SettingsForm } from './SettingsForm';
 import { type TabDefinition, Tabs } from './Tabs';
 import { useCrate } from './useCrate';
 
-type TabId = 'crate' | 'import' | 'settings';
+type TabId = 'crate' | 'import' | 'history' | 'settings';
 
 export function App({ api }: { api: PanelApi }) {
   const [tab, setTab] = useState<TabId>('crate');
@@ -49,6 +50,11 @@ export function App({ api }: { api: PanelApi }) {
       ),
     },
     { id: 'import', label: 'Import', content: <ImportPanel api={api} /> },
+    {
+      id: 'history',
+      label: 'History',
+      content: <HistoryPanel api={api} helperReady={status?.state === 'connected'} />,
+    },
     {
       id: 'settings',
       label: 'Settings',

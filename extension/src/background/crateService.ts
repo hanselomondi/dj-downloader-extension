@@ -9,16 +9,23 @@ import {
   readCrate,
 } from '../lib/crate';
 import { type DownloadJob, type DownloadParams, HelperError } from '../lib/helper';
+import { type Ownership } from '../lib/library';
 import { isConfident, rankCandidates, searchQueries } from '../lib/matching';
 import { type Progress, type SearchResult } from '../lib/protocol';
 import { outputDirProblem, type Settings } from '../lib/settings';
-import { type Track, trackKey } from '../lib/track';
+import { displayName, type Track, trackKey } from '../lib/track';
 
 /** The part of `HelperConnection` the crate uses. */
 export interface CrateHelper {
   search(query: string, limit?: number): Promise<SearchResult[]>;
   download(params: DownloadParams, onProgress?: (progress: Progress) => void): DownloadJob;
   cancel(jobId: string): Promise<unknown>;
+}
+
+/** The part of the library the crate uses. */
+export interface CrateLibrary {
+  check(track: Track): Promise<Ownership | null>;
+  recordDownload(track: Track, path: string, videoId: string): Promise<void>;
 }
 
 export interface CrateStore {
@@ -30,6 +37,7 @@ export interface CrateServiceOptions {
   helper: CrateHelper;
   store: CrateStore;
   loadSettings: () => Promise<Settings>;
+  library?: CrateLibrary;
   newId?: () => string;
   now?: () => number;
   /** Downloads running at once. */
@@ -95,7 +103,7 @@ export class CrateService {
   async handle(command: CrateCommand): Promise<AddResult | DownloadStart | null> {
     switch (command.action) {
       case 'add':
-        return this.add(command.tracks);
+        return this.add(command.tracks, command.force);
       case 'remove':
         this.remove(command.ids);
         break;
@@ -120,20 +128,48 @@ export class CrateService {
     return null;
   }
 
-  add(tracks: readonly Track[]): AddResult {
+  /**
+   * Add songs not already in the crate. Songs the library has are skipped unless
+   * `force` is set; songs like one in the library are added with a note.
+   */
+  async add(tracks: readonly Track[], force = false): Promise<AddResult> {
     const keys = new Set(this.items.map((item) => trackKey(item.track)));
     const fresh: CrateItem[] = [];
+    let duplicates = 0;
+    let owned = 0;
+    let similar = 0;
     for (const track of tracks) {
       const key = trackKey(track);
-      if (keys.has(key)) continue;
+      if (keys.has(key)) {
+        duplicates++;
+        continue;
+      }
       keys.add(key);
-      fresh.push(newItem(this.newId(), track, this.now()));
+      const ownership = force ? null : await this.options.library?.check(track);
+      if (ownership?.kind === 'owned') {
+        owned++;
+        continue;
+      }
+      const item = newItem(this.newId(), track, this.now());
+      if (ownership?.kind === 'similar') {
+        similar++;
+        item.similarTo = displayName(ownership.entry.track);
+      }
+      fresh.push(item);
     }
-    if (fresh.length > 0) {
-      this.items = [...this.items, ...fresh];
+    // Another add may have run while the library was being checked.
+    const present = new Set(this.items.map((item) => trackKey(item.track)));
+    const added = fresh.filter((item) => !present.has(trackKey(item.track)));
+    if (added.length > 0) {
+      this.items = [...this.items, ...added];
       this.persist();
     }
-    return { added: fresh.length, duplicates: tracks.length - fresh.length };
+    return {
+      added: added.length,
+      duplicates: duplicates + fresh.length - added.length,
+      owned,
+      similar,
+    };
   }
 
   remove(ids: readonly string[]): void {
@@ -286,6 +322,11 @@ export class CrateService {
         skipped: done.skipped,
         progress: null,
       });
+      await this.options.library
+        ?.recordDownload(item.track, done.path, candidate.videoId)
+        .catch((error: unknown) => {
+          console.error('CrateDigger: could not record the download in the library', error);
+        });
     } catch (error) {
       const cancelled = error instanceof HelperError && error.code === 'cancelled';
       this.patch(item.id, {

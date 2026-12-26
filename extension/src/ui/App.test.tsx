@@ -98,6 +98,13 @@ describe('App', () => {
     expect(screen.getByRole('tab', { name: 'Crate (1)' })).toBeInTheDocument();
   });
 
+  it('has a History tab', async () => {
+    const user = userEvent.setup();
+    render(<App api={fakeApi()} />);
+    await user.click(screen.getByRole('tab', { name: 'History' }));
+    expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument();
+  });
+
   it('turns crate actions off until the helper is connected', async () => {
     const water = newItem('a', { title: 'Water', artists: ['Tyla'], featuring: [] }, 1);
     render(<App api={fakeApi({ statuses: [{ state: 'not-installed' }], crate: [water] })} />);

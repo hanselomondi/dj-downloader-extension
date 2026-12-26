@@ -82,7 +82,8 @@ describe('CratePanel', () => {
     await user.click(screen.getByRole('button', { name: 'Find matches (2)' }));
     expect(api.updateCrate).toHaveBeenCalledWith({ action: 'match' });
     await user.click(screen.getByRole('button', { name: 'Download all (1)' }));
-    expect(api.startDownloads).toHaveBeenCalledWith();
+    expect(api.startDownloads).toHaveBeenCalledWith(undefined);
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear finished (1)' }));
     expect(api.updateCrate).toHaveBeenCalledWith({ action: 'clearDone' });
   });
@@ -119,6 +120,67 @@ describe('CratePanel', () => {
   });
 });
 
+describe('downloading with uncertain matches', () => {
+  const unsure = (id: string, title: string): CrateItem =>
+    item(
+      id,
+      { status: 'matched', candidates: [candidate(`${id}-v`, { score: 0.5 })], chosen: `${id}-v` },
+      { ...WATER, title },
+    );
+  const sure = (id: string, title: string): CrateItem =>
+    item(
+      id,
+      { status: 'matched', candidates: [candidate(`${id}-v`)], chosen: `${id}-v` },
+      { ...WATER, title },
+    );
+
+  it('asks first, and can skip the uncertain ones', async () => {
+    const { api, user } = renderPanel([sure('a', 'A'), unsure('b', 'B'), sure('c', 'C')]);
+    const downloadAll = screen.getByRole('button', { name: 'Download all (3)' });
+    expect(downloadAll).toHaveAttribute('aria-expanded', 'false');
+    await user.click(downloadAll);
+    expect(downloadAll).toHaveAttribute('aria-expanded', 'true');
+    const prompt = within(
+      screen.getByRole('group', { name: /1 of 3 matches may be the wrong recording/ }),
+    );
+    expect(prompt.getByRole('button', { name: 'Download all 3' })).toHaveFocus();
+    expect(api.startDownloads).not.toHaveBeenCalled();
+
+    await user.click(prompt.getByRole('button', { name: 'Skip uncertain, download 2' }));
+    expect(api.startDownloads).toHaveBeenCalledWith(['a', 'c']);
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+  });
+
+  it('can download everything anyway, or cancel', async () => {
+    const { api, user } = renderPanel([sure('a', 'A'), unsure('b', 'B')]);
+    await user.click(screen.getByRole('button', { name: 'Download all (2)' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(api.startDownloads).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Download all (2)' }));
+    await user.click(screen.getByRole('button', { name: 'Download all 2' }));
+    expect(api.startDownloads).toHaveBeenCalledWith(undefined);
+  });
+
+  it('offers no skip when every match is uncertain', async () => {
+    const { user } = renderPanel([unsure('a', 'A'), unsure('b', 'B')]);
+    await user.click(screen.getByRole('button', { name: 'Download all (2)' }));
+    expect(
+      screen.getByRole('group', { name: /All 2 matches may be the wrong recording/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Skip uncertain/ })).not.toBeInTheDocument();
+  });
+
+  it('words a single uncertain match', async () => {
+    const { user } = renderPanel([unsure('a', 'A')]);
+    await user.click(screen.getByRole('button', { name: 'Download all (1)' }));
+    expect(
+      screen.getByRole('group', { name: /^The match may be the wrong recording/ }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('CrateRow', () => {
   it('shows the match with a preview link and lets you remove the song', async () => {
     const { api, user } = renderPanel([MATCHED]);
@@ -149,6 +211,15 @@ describe('CrateRow', () => {
     await user.click(r.getByRole('button', { name: 'Change match' }));
     await user.click(r.getByRole('button', { name: 'Keep this match' }));
     expect(r.queryByRole('group')).not.toBeInTheDocument();
+  });
+
+  it('says when you may already have the song', () => {
+    renderPanel([
+      { ...MATCHED, similarTo: 'Water (Remix) - Tyla' },
+      item('d', { status: 'done', similarTo: 'X - Y' }, CALM),
+    ]);
+    expect(screen.getByText('You may already have this: Water (Remix) - Tyla')).toBeInTheDocument();
+    expect(screen.queryByText(/X - Y/)).not.toBeInTheDocument();
   });
 
   it('warns about an uncertain match', () => {

@@ -29,7 +29,7 @@ describe('ImportPanel', () => {
 
   it('mentions songs that were already in the crate', async () => {
     const api = fakeApi();
-    api.addTracks.mockResolvedValueOnce({ added: 0, duplicates: 2 });
+    api.addTracks.mockResolvedValueOnce({ added: 0, duplicates: 2, owned: 0, similar: 0 });
     const { user, box } = setup(api);
     await user.type(box, 'Water - Tyla{enter}Rush - Ayra Starr');
     await user.click(screen.getByRole('button', { name: 'Add to crate' }));
@@ -38,11 +38,33 @@ describe('ImportPanel', () => {
     );
     expect(box).toHaveValue('');
 
-    api.addTracks.mockResolvedValueOnce({ added: 1, duplicates: 1 });
+    api.addTracks.mockResolvedValueOnce({ added: 1, duplicates: 1, owned: 0, similar: 0 });
     await user.type(box, 'Water - Tyla{enter}Rush - Ayra Starr');
     await user.click(screen.getByRole('button', { name: 'Add to crate' }));
     expect(screen.getByRole('status')).toHaveTextContent(
       'Added 1 song to your crate. 1 song was already there.',
+    );
+  });
+
+  it('mentions songs you already have, and ones like them', async () => {
+    const api = fakeApi();
+    api.addTracks
+      .mockResolvedValueOnce({ added: 1, duplicates: 0, owned: 2, similar: 1 })
+      .mockResolvedValueOnce({ added: 2, duplicates: 0, owned: 1, similar: 2 });
+    const { user, box } = setup(api);
+    await user.type(box, 'A - X{enter}B - X{enter}C - X');
+    await user.click(screen.getByRole('button', { name: 'Add to crate' }));
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Skipped 2 songs you already have; find them in History.');
+    expect(status).toHaveTextContent(
+      '1 song may be another version of one you have. Check it in the crate.',
+    );
+
+    await user.type(box, 'A - X{enter}B - X{enter}C - X');
+    await user.click(screen.getByRole('button', { name: 'Add to crate' }));
+    expect(status).toHaveTextContent('Skipped 1 song you already have; find it in History.');
+    expect(status).toHaveTextContent(
+      '2 songs may be another version of one you have. Check them in the crate.',
     );
   });
 

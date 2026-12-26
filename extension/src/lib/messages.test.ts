@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { isPanelFailure, isPanelRequest } from './messages';
 
 describe('isPanelRequest', () => {
-  it.each([{ kind: 'helperStatus' }, { kind: 'crate', command: { action: 'clearDone' } }])(
-    'recognises %j',
-    (message) => {
-      expect(isPanelRequest(message)).toBe(true);
-    },
-  );
+  it.each([
+    { kind: 'helperStatus' },
+    { kind: 'crate', command: { action: 'clearDone' } },
+    { kind: 'library', command: { action: 'scan' } },
+  ])('recognises %j', (message) => {
+    expect(isPanelRequest(message)).toBe(true);
+  });
 
   it.each([
     null,
