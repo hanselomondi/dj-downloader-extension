@@ -19,7 +19,7 @@ describe('SettingsForm', () => {
   });
 
   it('shows the saved settings', async () => {
-    const api = fakeApi(undefined, { outputDir: '/music', format: 'mp3', bitrateKbps: 192 });
+    const api = fakeApi({ settings: { outputDir: '/music', format: 'mp3', bitrateKbps: 192 } });
     const { folder } = await renderLoaded(api);
     expect(folder).toHaveValue('/music');
     expect(screen.getByLabelText('Format')).toHaveValue('mp3');

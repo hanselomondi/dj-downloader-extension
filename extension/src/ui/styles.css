@@ -183,3 +183,159 @@ button[type='submit'] {
   gap: 12px;
   margin-top: 12px;
 }
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.tab-panel {
+  padding-top: 12px;
+}
+
+.empty {
+  text-align: center;
+  padding: 24px 0;
+}
+
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.import label {
+  font-weight: 600;
+}
+
+.import textarea {
+  font:
+    0.9rem ui-monospace,
+    monospace;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  resize: vertical;
+}
+
+.skipped {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolbar + .hint {
+  margin: 8px 0 0;
+}
+
+.crate {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.item {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+
+.item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.item-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+button.icon {
+  border: none;
+  padding: 0 6px;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.match {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+
+.match img {
+  border-radius: 4px;
+  object-fit: cover;
+  flex: none;
+}
+
+.item-status {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.item-status progress {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.item-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.item-actions:empty {
+  display: none;
+}
+
+.picker {
+  margin: 8px 0 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.picker legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+.picker-option {
+  padding: 4px 0;
+}
+
+.picker-option label {
+  cursor: pointer;
+}
+
+.picker-option input {
+  margin-right: 6px;
+}

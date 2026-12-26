@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { newItem } from '../lib/crate';
 import { type HelperStatus } from '../lib/status';
 import { CONNECTED, fakeApi } from '../test/fakeApi';
 import { App } from './App';
@@ -11,9 +12,6 @@ describe('App', () => {
     const api = fakeApi();
     render(<App api={api} />);
     expect(screen.getByRole('heading', { name: 'CrateDigger' })).toBeInTheDocument();
-    expect(screen.getByRole('tabpanel', { name: 'Crate' })).toHaveTextContent(
-      /your crate is empty/i,
-    );
     expect(screen.getByRole('button', { name: 'Checking helper…' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Helper connected' })).toBeInTheDocument();
     expect(api.getHelperStatus).toHaveBeenCalledTimes(1);
@@ -33,7 +31,7 @@ describe('App', () => {
 
   it('explains a missing helper, then finds it on Check again', async () => {
     const user = userEvent.setup();
-    const api = fakeApi([{ state: 'not-installed' }, CONNECTED]);
+    const api = fakeApi({ statuses: [{ state: 'not-installed' }, CONNECTED] });
     render(<App api={api} />);
     await user.click(await screen.findByRole('button', { name: 'Helper not found' }));
     const helper = screen.getByRole('region', { name: 'Helper' });
@@ -50,14 +48,16 @@ describe('App', () => {
 
   it('shows the helper version when the protocol does not match', async () => {
     const user = userEvent.setup();
-    const api = fakeApi([
-      {
-        state: 'incompatible',
-        reason: 'helper-outdated',
-        helperVersion: '0.1.0',
-        protocolVersion: '0.9',
-      },
-    ]);
+    const api = fakeApi({
+      statuses: [
+        {
+          state: 'incompatible',
+          reason: 'helper-outdated',
+          helperVersion: '0.1.0',
+          protocolVersion: '0.9',
+        },
+      ],
+    });
     render(<App api={api} />);
     await user.click(await screen.findByRole('button', { name: 'Helper outdated' }));
     const helper = screen.getByRole('region', { name: 'Helper' });
@@ -84,6 +84,25 @@ describe('App', () => {
     await waitFor(() => {
       expect(checkAgain).toBeEnabled();
     });
+  });
+
+  it('goes from the empty crate to Import, and counts songs in the tab', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    render(<App api={api} />);
+    await user.click(await screen.findByRole('button', { name: 'Import songs' }));
+    expect(screen.getByRole('tab', { name: 'Import' })).toHaveAttribute('aria-selected', 'true');
+    act(() => {
+      api.emit([newItem('a', { title: 'Water', artists: ['Tyla'], featuring: [] }, 1)]);
+    });
+    expect(screen.getByRole('tab', { name: 'Crate (1)' })).toBeInTheDocument();
+  });
+
+  it('turns crate actions off until the helper is connected', async () => {
+    const water = newItem('a', { title: 'Water', artists: ['Tyla'], featuring: [] }, 1);
+    render(<App api={fakeApi({ statuses: [{ state: 'not-installed' }], crate: [water] })} />);
+    expect(await screen.findByText(/Connect the helper in Settings/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Find matches (1)' })).toBeDisabled();
   });
 
   it('ignores a status that arrives after it is gone', async () => {

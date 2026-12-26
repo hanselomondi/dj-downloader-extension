@@ -1,13 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
-import { isPanelRequest } from './messages';
+import { isPanelFailure, isPanelRequest } from './messages';
 
 describe('isPanelRequest', () => {
-  it('recognises a status request', () => {
-    expect(isPanelRequest({ kind: 'helperStatus' })).toBe(true);
+  it.each([{ kind: 'helperStatus' }, { kind: 'crate', command: { action: 'clearDone' } }])(
+    'recognises %j',
+    (message) => {
+      expect(isPanelRequest(message)).toBe(true);
+    },
+  );
+
+  it.each([
+    null,
+    undefined,
+    'helperStatus',
+    {},
+    { kind: 'other' },
+    { kind: 'crate' },
+    { kind: 'crate', command: null },
+    { kind: 'crate', command: 'clearDone' },
+    { kind: 'crate', command: { action: 7 } },
+  ])('rejects %j', (message) => {
+    expect(isPanelRequest(message)).toBe(false);
+  });
+});
+
+describe('isPanelFailure', () => {
+  it('recognises a failure', () => {
+    expect(isPanelFailure({ error: 'broken' })).toBe(true);
   });
 
-  it.each([null, undefined, 'helperStatus', {}, { kind: 'other' }])('rejects %j', (message) => {
-    expect(isPanelRequest(message)).toBe(false);
+  it.each([null, undefined, { added: 1 }, { error: 1 }])('rejects %j', (response) => {
+    expect(isPanelFailure(response)).toBe(false);
   });
 });

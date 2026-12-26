@@ -7,6 +7,7 @@ type Listener = Parameters<BackgroundChrome['runtime']['onMessage']['addListener
 
 function fakeChrome() {
   let listener: Listener | undefined;
+  const stored: Record<string, unknown> = {};
   const ports: { sent: unknown[]; emit: (message: unknown) => void; drop: () => void }[] = [];
   const connectNative = vi.fn((): NativePort => {
     const listeners: ((message: unknown) => void)[] = [];
@@ -41,6 +42,15 @@ function fakeChrome() {
       },
     },
     sidePanel: { setPanelBehavior },
+    storage: {
+      local: {
+        get: (key) => Promise.resolve(key in stored ? { [key]: stored[key] } : {}),
+        set: (items) => {
+          Object.assign(stored, items);
+          return Promise.resolve();
+        },
+      },
+    },
   };
   const send = (message: unknown, senderId = 'self') => {
     const sendResponse = vi.fn();
@@ -48,7 +58,7 @@ function fakeChrome() {
     const keepOpen = listener(message, { id: senderId }, sendResponse);
     return { keepOpen, sendResponse };
   };
-  return { chromeApi, ports, send, connectNative, setPanelBehavior };
+  return { chromeApi, ports, send, connectNative, setPanelBehavior, stored };
 }
 
 describe('startBackground', () => {
@@ -86,6 +96,53 @@ describe('startBackground', () => {
     ports[0]?.drop();
     await vi.waitFor(() => {
       expect(sendResponse).toHaveBeenCalledWith({ state: 'not-installed' });
+    });
+  });
+
+  it('applies crate commands once the crate is loaded, and saves the crate', async () => {
+    const { chromeApi, send, stored } = fakeChrome();
+    stored.crate = [];
+    const { ready } = startBackground(chromeApi);
+    const water = { title: 'Water', artists: ['Tyla'], featuring: [] };
+    const { keepOpen, sendResponse } = send({
+      kind: 'crate',
+      command: { action: 'add', tracks: [water] },
+    });
+    expect(keepOpen).toBe(true);
+    await ready;
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledWith({ added: 1, duplicates: 0 });
+    });
+    await vi.waitFor(() => {
+      expect(stored.crate).toEqual([expect.objectContaining({ track: water, status: 'new' })]);
+    });
+  });
+
+  it('reads the settings before downloading', async () => {
+    const { chromeApi, send } = fakeChrome();
+    startBackground(chromeApi);
+    const { sendResponse } = send({ kind: 'crate', command: { action: 'download' } });
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledWith({
+        queued: 0,
+        problem: expect.stringContaining('Set the output folder') as unknown,
+      });
+    });
+  });
+
+  it('reports a command that fails', async () => {
+    const { chromeApi, send, stored } = fakeChrome();
+    stored.settings = { outputDir: '/music' };
+    const { crate, ready } = startBackground(chromeApi);
+    await ready;
+    vi.spyOn(crate, 'handle')
+      .mockRejectedValueOnce(new Error('broken'))
+      .mockRejectedValueOnce('odd');
+    const first = send({ kind: 'crate', command: { action: 'clearDone' } });
+    const second = send({ kind: 'crate', command: { action: 'clearDone' } });
+    await vi.waitFor(() => {
+      expect(first.sendResponse).toHaveBeenCalledWith({ error: 'broken' });
+      expect(second.sendResponse).toHaveBeenCalledWith({ error: 'odd' });
     });
   });
 

@@ -2,16 +2,20 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { type HelperStatus } from '../lib/status';
 import { type PanelApi } from './api';
+import { CratePanel } from './CratePanel';
 import { HelperStatusCard } from './HelperStatusCard';
 import { describeStatus } from './helperStatusText';
+import { ImportPanel } from './ImportPanel';
 import { SettingsForm } from './SettingsForm';
 import { type TabDefinition, Tabs } from './Tabs';
+import { useCrate } from './useCrate';
 
-type TabId = 'crate' | 'settings';
+type TabId = 'crate' | 'import' | 'settings';
 
 export function App({ api }: { api: PanelApi }) {
   const [tab, setTab] = useState<TabId>('crate');
   const [status, setStatus] = useState<HelperStatus | null>(null);
+  const items = useCrate(api);
 
   useEffect(() => {
     let live = true;
@@ -32,9 +36,19 @@ export function App({ api }: { api: PanelApi }) {
   const tabs: TabDefinition<TabId>[] = [
     {
       id: 'crate',
-      label: 'Crate',
-      content: <p>Your crate is empty. Add songs from Spotify or import a Markdown list.</p>,
+      label: items?.length ? `Crate (${String(items.length)})` : 'Crate',
+      content: (
+        <CratePanel
+          items={items}
+          api={api}
+          helperReady={status?.state === 'connected'}
+          onImport={() => {
+            setTab('import');
+          }}
+        />
+      ),
     },
+    { id: 'import', label: 'Import', content: <ImportPanel api={api} /> },
     {
       id: 'settings',
       label: 'Settings',
