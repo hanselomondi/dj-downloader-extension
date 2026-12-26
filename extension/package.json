@@ -1,6 +1,6 @@
 {
   "name": "cratedigger-extension",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "CrateDigger Chrome extension: collect songs, match them on YouTube Music and download them named and tagged.",
   "license": "MIT",

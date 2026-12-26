@@ -1,6 +1,6 @@
 [project]
 name = "cratedigger-helper"
-version = "0.0.0" # x-release-please-version
+version = "0.1.0" # x-release-please-version
 description = "Local helper for the CrateDigger Chrome extension: searches YouTube Music, downloads, converts and tags songs."
 readme = "README.md"
 license = "MIT"
