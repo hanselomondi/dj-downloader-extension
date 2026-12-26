@@ -9,7 +9,7 @@ CrateDigger has two parts, and you need both:
 
 Chrome starts the helper automatically when the extension needs it. You never open it yourself.
 
-> **Status:** CrateDigger is in early development. The helper, including `cratedigger-helper install`, works today. In the side panel you can import a Markdown song list, match it on YouTube Music, download it, and keep a history of the songs you have. The **+ Crate** button on Spotify arrives in a later release.
+> **Status:** CrateDigger is in early development. The helper, including `cratedigger-helper install`, works today. You can add songs with the **+ Crate** button on Spotify or by pasting a Markdown list, match them on YouTube Music, download them, and keep a history of the songs you have.
 
 - [Linux and macOS](#linux-and-macos)
 - [Windows](#windows)

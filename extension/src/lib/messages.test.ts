@@ -7,6 +7,7 @@ describe('isPanelRequest', () => {
     { kind: 'helperStatus' },
     { kind: 'crate', command: { action: 'clearDone' } },
     { kind: 'library', command: { action: 'scan' } },
+    { kind: 'songStates', tracks: [] },
   ])('recognises %j', (message) => {
     expect(isPanelRequest(message)).toBe(true);
   });
@@ -21,6 +22,7 @@ describe('isPanelRequest', () => {
     { kind: 'crate', command: null },
     { kind: 'crate', command: 'clearDone' },
     { kind: 'crate', command: { action: 7 } },
+    { kind: 'songStates' },
   ])('rejects %j', (message) => {
     expect(isPanelRequest(message)).toBe(false);
   });

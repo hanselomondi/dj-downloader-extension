@@ -16,13 +16,13 @@ Markdown import ─ parser ─────────────────�
                         <output folder>/<Song> (feat. X) - <Artists>.mp3
 ```
 
-| Component                 | Location                                                                    | Responsibility                                                                               |
-| ------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Side panel                | `extension/entrypoints/sidepanel/`, UI in `extension/src/ui/`               | Crate, import, history and settings screens                                                  |
-| Background service worker | `extension/entrypoints/background.ts`, logic in `extension/src/background/` | Owns the connection to the helper and passes messages between it and the UI                  |
-| Spotify content script    | `extension/entrypoints/spotify.content.ts`                                  | Adds **+ Crate** buttons to open.spotify.com and reads title and artists from the page       |
-| Shared logic              | `extension/src/lib/`                                                        | Parsing, filenames, duplicate detection, match scoring, protocol types. Pure and unit-tested |
-| Helper                    | `helper/src/cratedigger_helper/`                                            | Search, download, conversion, tagging, folder scan, and registering itself with Chrome       |
+| Component                 | Location                                                                      | Responsibility                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Side panel                | `extension/entrypoints/sidepanel/`, UI in `extension/src/ui/`                 | Crate, import, history and settings screens                                                      |
+| Background service worker | `extension/entrypoints/background.ts`, logic in `extension/src/background/`   | Owns the connection to the helper and passes messages between it and the UI                      |
+| Spotify content script    | `extension/entrypoints/spotify.content.ts`, logic in `extension/src/spotify/` | Adds **+ Crate** buttons to open.spotify.com and reads title, artists and duration from the page |
+| Shared logic              | `extension/src/lib/`                                                          | Parsing, filenames, duplicate detection, match scoring, protocol types. Pure and unit-tested     |
+| Helper                    | `helper/src/cratedigger_helper/`                                              | Search, download, conversion, tagging, folder scan, and registering itself with Chrome           |
 
 ## Why a local helper?
 
@@ -33,7 +33,7 @@ The alternatives considered were automating third-party downloader websites (fra
 ## Key decisions
 
 - **Stable extension ID.** `manifest.key` in `extension/wxt.config.ts` pins the ID to `aoebllkjmoebbillpmigofagijhhcjph` even when the extension is loaded unpacked. The helper's Native Messaging manifest only accepts that ID (`allowed_origins`), so no other extension can drive it.
-- **No Spotify login.** The content script reads the DOM of a page the user already has open, so there's no OAuth and no Spotify developer app. All Spotify selectors live in one file, so it's quick to fix when Spotify changes its markup.
+- **No Spotify login.** The content script reads the DOM of a page the user already has open, so there's no OAuth and no Spotify developer app. All Spotify selectors live in one file (`extension/src/spotify/selectors.ts`), so it's quick to fix when Spotify changes its markup.
 - **Tagging through ffmpeg.** Metadata and cover art are written by yt-dlp's ffmpeg postprocessors rather than `mutagen` (GPL), which keeps the dependency tree compatible with the MIT licence.
 - **Versioned protocol.** The extension and helper exchange a protocol version on `ping`. A different MAJOR version means the side panel asks the user to update. See [protocol.md](protocol.md).
 - **YouTube's JavaScript challenges.** YouTube makes downloaders solve JavaScript challenges. The helper depends on `yt-dlp-ejs` (the solver) and `deno` (a JavaScript runtime installed from PyPI), so users don't install a runtime themselves.
@@ -43,6 +43,7 @@ The alternatives considered were automating third-party downloader websites (fra
 - **Registry code is tested where it runs.** The Windows-only registry adapter is excluded from coverage on other OSes with `coverage-conditional-plugin`, and the Windows CI job runs it against the real registry. Every OS still reaches 100%.
 - **Search wording matters.** YouTube Music ranks `Artist Title` far better than `Title Artist`, which often surfaces covers. The extension searches `Artist Title` first, and only tries `Title Artist` when the best result is uncertain.
 - **Matches are scored, not trusted.** `extension/src/lib/matching.ts` scores each result from 0 to 1: shared title words (ignoring upload noise like `(Official Video)`), the lead artist and guests, songs over videos, and duration when known. Live, cover, remix, sped-up and similar versions lose points unless the wanted title asks for them, and so do guests the track doesn't credit (`feat. Justin Bieber & Tems` is a different version of `Essence`). A best score of 0.75 or more is used as is; anything lower is flagged for the user to check.
+- **Buttons follow Spotify's redraws.** Spotify builds its page with scripts and reuses rows as you scroll, so the content script watches the page (`MutationObserver`, at most one scan every 150 ms) and moves each button to the song its row now shows. It asks the background worker once per new song whether that song is new, in the crate or already in the library, and asks again when either changes. Songs keep Spotify's duration, which helps matching.
 - **Song names follow the DJ's format.** The parser accepts `(feat. X)`, `(ft. X)`, `(featuring X)` and Spotify's `(with X)`, and writes them all back as `(feat. X)`, so file names are consistent. Artists are split on commas only, because `&` is often part of a name.
 - **The crate lives in the background worker.** `CrateService` (`extension/src/background/crateService.ts`) is the only thing that changes the crate. It runs up to 3 searches and 2 downloads at a time and saves the crate to `chrome.storage.local`, merging bursts of progress into a few writes. The side panel sends commands and re-renders from storage change events, so downloads carry on when the panel is closed. If the worker restarts mid-download, interrupted songs go back to "matched".
 - **Uncertain matches are the user's call.** When **Download all** would include matches below the confidence threshold, the side panel asks first: download everything, skip the uncertain ones, or cancel. Skipping sends the IDs of the confident songs only.
@@ -60,4 +61,4 @@ The alternatives considered were automating third-party downloader websites (fra
 | Extension glue (`entrypoints/`) | Playwright, running the built extension in Chromium  | E2E tests; excluded from unit coverage          |
 | Helper                          | pytest, with yt-dlp, ytmusicapi and subprocess faked | 100% with branches, on Linux, macOS and Windows |
 
-E2E tests register a **fake helper** (`extension/e2e/fake-helper.js`) that returns canned responses. It's registered in the test browser's own profile, `<user-data-dir>/NativeMessagingHosts`, which Chromium reads on Linux, so tests never touch your real browser setup. Tests for the Spotify button will load a local copy of Spotify's page structure, so CI never talks to Spotify or YouTube.
+E2E tests register a **fake helper** (`extension/e2e/fake-helper.js`) that returns canned responses. It's registered in the test browser's own profile, `<user-data-dir>/NativeMessagingHosts`, which Chromium reads on Linux, so tests never touch your real browser setup. The Spotify button's tests serve a local copy of Spotify's page structure (`extension/e2e/fixtures/spotify-mock.html`) at the open.spotify.com address, so CI never talks to Spotify or YouTube.
