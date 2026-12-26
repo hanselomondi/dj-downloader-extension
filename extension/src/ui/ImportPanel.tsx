@@ -1,0 +1,107 @@
+import { type SyntheticEvent, useId, useState } from 'react';
+
+import { parseSongList, type SkippedLine } from '../lib/parser';
+import { type PanelApi } from './api';
+import { plural } from './format';
+
+interface Outcome {
+  added: number;
+  duplicates: number;
+  skipped: SkippedLine[];
+}
+
+const EXAMPLE = `- Calm Down (feat. Selena Gomez) - Rema, Selena Gomez
+- Water - Tyla`;
+
+export function ImportPanel({ api }: { api: PanelApi }) {
+  const [text, setText] = useState('');
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+
+  async function onSubmit(event: SyntheticEvent) {
+    event.preventDefault();
+    const { tracks, skipped } = parseSongList(text);
+    setError(null);
+    setOutcome(null);
+    if (tracks.length === 0 && skipped.length === 0) {
+      setError('Paste at least one song.');
+      return;
+    }
+    let result = { added: 0, duplicates: 0 };
+    if (tracks.length > 0) {
+      setBusy(true);
+      try {
+        result = await api.addTracks(tracks);
+      } catch (failure) {
+        setError(
+          `Couldn't add the songs: ${failure instanceof Error ? failure.message : String(failure)}`,
+        );
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setOutcome({ ...result, skipped });
+    // Leave only the lines that need fixing.
+    setText(skipped.map((line) => line.text).join('\n'));
+  }
+
+  return (
+    <form className="import" onSubmit={(event) => void onSubmit(event)} noValidate>
+      <label htmlFor={`${id}-list`}>Song list</label>
+      <p id={`${id}-hint`} className="hint">
+        One song per line, as Song - Artist. Markdown bullets and checkboxes are fine.
+      </p>
+      <textarea
+        id={`${id}-list`}
+        rows={10}
+        value={text}
+        placeholder={EXAMPLE}
+        spellCheck={false}
+        aria-describedby={`${id}-hint`}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+      />
+      <div className="actions">
+        <button type="submit" disabled={busy}>
+          Add to crate
+        </button>
+      </div>
+      <div role="status">
+        {error && <p className="error">{error}</p>}
+        {outcome && <OutcomeSummary outcome={outcome} />}
+      </div>
+    </form>
+  );
+}
+
+function OutcomeSummary({ outcome }: { outcome: Outcome }) {
+  const { added, duplicates, skipped } = outcome;
+  return (
+    <>
+      <p>
+        {added > 0 ? `Added ${plural(added, 'song')} to your crate.` : 'No new songs added.'}
+        {duplicates > 0 &&
+          ` ${plural(duplicates, 'song')} ${duplicates === 1 ? 'was' : 'were'} already there.`}
+      </p>
+      {skipped.length > 0 && (
+        <>
+          <p className="error">
+            {plural(skipped.length, 'line')} couldn't be read and{' '}
+            {skipped.length === 1 ? 'is' : 'are'} left in the box to fix:
+          </p>
+          <ul className="skipped">
+            {skipped.map((line) => (
+              <li key={line.line}>
+                Line {line.line}: <q>{line.text}</q>. {line.reason}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}

@@ -1,14 +1,30 @@
+import { type CrateCommand } from './crate';
+
 /** Messages the side panel sends to the background service worker. */
-export interface HelperStatusRequest {
-  kind: 'helperStatus';
+export type PanelRequest = { kind: 'helperStatus' } | { kind: 'crate'; command: CrateCommand };
+
+/** Sent back when the background worker couldn't carry out a request. */
+export interface PanelFailure {
+  error: string;
 }
 
-export type PanelRequest = HelperStatusRequest;
-
 export function isPanelRequest(message: unknown): message is PanelRequest {
+  if (typeof message !== 'object' || message === null) return false;
+  const request = message as Record<string, unknown>;
+  if (request.kind === 'helperStatus') return true;
+  const command = request.command;
   return (
-    typeof message === 'object' &&
-    message !== null &&
-    (message as Record<string, unknown>).kind === 'helperStatus'
+    request.kind === 'crate' &&
+    typeof command === 'object' &&
+    command !== null &&
+    typeof (command as Record<string, unknown>).action === 'string'
+  );
+}
+
+export function isPanelFailure(response: unknown): response is PanelFailure {
+  return (
+    typeof response === 'object' &&
+    response !== null &&
+    typeof (response as Record<string, unknown>).error === 'string'
   );
 }
