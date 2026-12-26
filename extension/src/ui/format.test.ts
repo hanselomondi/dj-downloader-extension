@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fileName, formatDuration, plural, previewUrl, stageLabel } from './format';
+import { fileName, formatDate, formatDuration, plural, previewUrl, stageLabel } from './format';
 
 describe('format helpers', () => {
   it('formats durations', () => {
@@ -27,5 +27,14 @@ describe('format helpers', () => {
     expect(fileName('/music/a.mp3')).toBe('a.mp3');
     expect(fileName('C:\\Music\\b.mp3')).toBe('b.mp3');
     expect(fileName('c.mp3')).toBe('c.mp3');
+  });
+});
+
+describe('formatDate', () => {
+  it('uses the medium date style of the user locale', () => {
+    const when = Date.UTC(2026, 11, 26, 12);
+    expect(formatDate(when)).toBe(
+      new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(when),
+    );
   });
 });

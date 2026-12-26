@@ -30,3 +30,8 @@ export function stageLabel(stage: ProgressStage, percent: number): string {
 export function fileName(path: string): string {
   return path.replace(/^.*[\\/]/, '');
 }
+
+/** A date in the user's locale, such as `26 Dec 2026`. */
+export function formatDate(timestamp: number): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(timestamp);
+}

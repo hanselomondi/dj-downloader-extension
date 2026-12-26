@@ -7,7 +7,8 @@
 //   outdated   a helper speaking an older protocol
 //   crash      exits before answering
 //
-// Search knows a few songs (see SONGS); anything else finds nothing. Downloads report
+// Search knows a few songs (see SONGS); anything else finds nothing. Scanning any
+// folder finds the songs in FOLDER. Downloads report
 // progress and finish after about a second, except the video "slow", which runs until
 // it is cancelled.
 import os from 'node:os';
@@ -35,7 +36,19 @@ const SONGS = {
     result('water', 'Water', ['Tyla']),
   ],
   'Snail Slow Song': [result('slow', 'Slow Song', ['Snail'])],
+  // Only a lookalike by someone else: an uncertain match.
+  'Mystery Unknown Track': [result('unsure', 'Unknown Track', ['Someone Else'])],
 };
+
+/** What a folder scan finds, whatever the folder. */
+const FOLDER = [
+  {
+    file: 'Peru - Fireboy DML, Ed Sheeran.mp3',
+    title: 'Peru',
+    artists: ['Fireboy DML', 'Ed Sheeran'],
+  },
+  { file: 'Rush - Ayra Starr.mp3', title: 'Rush', artists: ['Ayra Starr'] },
+];
 
 /** Running downloads: jobId → timer. */
 const jobs = new Map();
@@ -127,6 +140,20 @@ function handle(request) {
       return;
     case 'cancel':
       cancel(request);
+      return;
+    case 'scan':
+      send({
+        type: 'scanResults',
+        requestId: request.requestId,
+        files: FOLDER.map(({ file, title, artists }) => ({
+          path: `${request.outputDir}/${file}`,
+          title,
+          artists,
+          featuring: [],
+          source: 'tags',
+        })),
+        done: true,
+      });
       return;
     default:
       send({
