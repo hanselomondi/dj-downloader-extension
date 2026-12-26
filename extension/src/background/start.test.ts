@@ -169,6 +169,20 @@ describe('startBackground', () => {
     });
   });
 
+  it('tells the Spotify page which songs are already in the crate', async () => {
+    const { chromeApi, send } = fakeChrome();
+    const { crate, ready } = startBackground(chromeApi, new IDBFactory());
+    await ready;
+    const water = { title: 'Water', artists: ['Tyla'], featuring: [] };
+    await crate.add([water]);
+    const rush = { title: 'Rush', artists: ['Ayra Starr'], featuring: [] };
+    const { keepOpen, sendResponse } = send({ kind: 'songStates', tracks: [water, rush] });
+    expect(keepOpen).toBe(true);
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledWith(['in-crate', 'new']);
+    });
+  });
+
   it('reports a command that fails', async () => {
     const { chromeApi, send, stored } = fakeChrome();
     stored.settings = { outputDir: '/music' };

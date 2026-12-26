@@ -9,6 +9,7 @@ import { CrateService } from './crateService';
 import { handleLibraryCommand } from './libraryCommands';
 import { LibraryService } from './libraryService';
 import { IdbLibraryStore } from './libraryStore';
+import { songStates } from './songStates';
 
 /** The part of the `chrome` namespace the background service worker uses. */
 export interface BackgroundChrome {
@@ -81,6 +82,9 @@ export function startBackground(chromeApi: BackgroundChrome, indexedDb: IDBFacto
         break;
       case 'library':
         reply = ready.then(() => handleLibraryCommand(message.command, library, crate));
+        break;
+      case 'songStates':
+        reply = ready.then(() => songStates(message.tracks, crate.list(), library));
         break;
     }
     reply.then(sendResponse, (error: unknown) => {

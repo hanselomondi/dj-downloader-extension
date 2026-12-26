@@ -1,0 +1,97 @@
+<!doctype html>
+<!--
+  A stand-in for an open.spotify.com playlist, trimmed to the markup CrateDigger reads
+  (see src/spotify/selectors.ts). The E2E tests serve it at open.spotify.com so the
+  content script runs without touching Spotify.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mock Playlist | Spotify</title>
+    <style>
+      body {
+        background: #121212;
+        color: #fff;
+        font-family: sans-serif;
+      }
+      [data-testid='tracklist-row'] {
+        display: grid;
+        grid-template-columns: 2em 1fr 1fr auto;
+        gap: 1em;
+        padding: 0.5em;
+        align-items: center;
+      }
+      [role='gridcell']:last-child {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+      }
+      a {
+        color: inherit;
+      }
+      [data-testid='now-playing-bar'] {
+        display: flex;
+        gap: 2em;
+        margin-top: 2em;
+      }
+      [data-testid='now-playing-widget'] {
+        display: flex;
+        gap: 1em;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Mock Playlist</h1>
+      <button type="button" id="scroll">Show next songs</button>
+      <div role="grid" aria-label="Mock Playlist" id="tracks"></div>
+      <div data-testid="now-playing-bar">
+        <div data-testid="now-playing-widget">
+          <a data-testid="context-item-link" href="/album/rush">Rush</a>
+          <div><a data-testid="context-item-info-artist" href="/artist/ayra">Ayra Starr</a></div>
+        </div>
+        <div data-testid="playback-duration">3:05</div>
+      </div>
+    </main>
+    <script>
+      const first = [
+        ['Water', ['Tyla'], '3:20'],
+        ['Peru', ['Fireboy DML', 'Ed Sheeran'], '3:07'],
+        ['Calm Down (with Selena Gomez)', ['Rema', 'Selena Gomez'], '3:59'],
+      ];
+      const next = [['Essence (feat. Tems)', ['Wizkid', 'Tems'], '4:08']];
+
+      function row([title, artists, duration], index) {
+        const links = artists.map((name) => `<a href="/artist/${name}">${name}</a>`).join(', ');
+        return `<div role="row" aria-rowindex="${index + 2}">
+          <div data-testid="tracklist-row" role="presentation">
+            <div role="gridcell" aria-colindex="1"><span>${index + 1}</span></div>
+            <div role="gridcell" aria-colindex="2">
+              <a data-testid="internal-track-link" href="/track/${index}"><div>${title}</div></a>
+              <span><div>${links}</div></span>
+            </div>
+            <div role="gridcell" aria-colindex="3"><a href="/album/1">Mock Album</a></div>
+            <div role="gridcell" aria-colindex="4">
+              <button type="button" aria-label="Add to Liked Songs">♡</button>
+              <div>${duration}</div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // Spotify renders rows after the page loads, and reuses them as you scroll.
+      setTimeout(() => {
+        document.getElementById('tracks').innerHTML = first.map(row).join('');
+      }, 200);
+      document.getElementById('scroll').addEventListener('click', () => {
+        const [title, artists] = next[0];
+        const rowElement = document.querySelector('[data-testid="tracklist-row"]');
+        rowElement.querySelector('[data-testid="internal-track-link"] div').textContent = title;
+        rowElement.querySelector('[aria-colindex="2"] span div').innerHTML = artists
+          .map((name) => `<a href="/artist/${name}">${name}</a>`)
+          .join(', ');
+      });
+    </script>
+  </body>
+</html>

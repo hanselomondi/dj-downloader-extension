@@ -50,16 +50,19 @@ export function parseTrackName(name: string): Track | null {
   for (const match of text.matchAll(TITLE_ARTIST_SEPARATOR)) last = match;
   if (last === null) return null;
   const artists = splitNames(text.slice(last.index + last[0].length));
-  let title = text.slice(0, last.index);
-  let featuring: string[] = [];
-  const feat = FEAT_PATTERN.exec(title);
-  if (feat) {
-    featuring = splitNames(String(feat[1]));
-    title = title.slice(0, feat.index) + title.slice(feat.index + feat[0].length);
-  }
-  title = title.trim();
+  const { title, featuring } = splitFeaturing(text.slice(0, last.index));
   if (title === '' || artists.length === 0) return null;
   return { title, artists, featuring };
+}
+
+/** Take the `(feat. X, Y)` part out of a title: `Song (feat. X) [Live]` → `Song [Live]`, [X]. */
+export function splitFeaturing(text: string): { title: string; featuring: string[] } {
+  const feat = FEAT_PATTERN.exec(text);
+  if (!feat) return { title: text.trim(), featuring: [] };
+  return {
+    title: (text.slice(0, feat.index) + text.slice(feat.index + feat[0].length)).trim(),
+    featuring: splitNames(String(feat[1])),
+  };
 }
 
 /**

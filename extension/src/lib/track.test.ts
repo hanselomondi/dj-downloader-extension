@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { displayName, normalize, parseTrackName, splitNames, tagTitle, trackKey } from './track';
+import {
+  displayName,
+  normalize,
+  parseTrackName,
+  splitFeaturing,
+  splitNames,
+  tagTitle,
+  trackKey,
+} from './track';
 
 describe('parseTrackName', () => {
   it('reads title, guests and artists', () => {
@@ -92,5 +100,20 @@ describe('trackKey and normalize', () => {
 
   it('spells out "&"', () => {
     expect(normalize('  Simon & Garfunkel ')).toBe('simon and garfunkel');
+  });
+});
+
+describe('splitFeaturing', () => {
+  it('takes the guests out of a title and keeps other brackets', () => {
+    expect(
+      splitFeaturing('Flower In A Hurricane (feat. Tame Impala, SZA) [From GTAVI: Original Score]'),
+    ).toEqual({
+      title: 'Flower In A Hurricane [From GTAVI: Original Score]',
+      featuring: ['Tame Impala', 'SZA'],
+    });
+  });
+
+  it('leaves a title without guests alone', () => {
+    expect(splitFeaturing(' Water ')).toEqual({ title: 'Water', featuring: [] });
   });
 });
