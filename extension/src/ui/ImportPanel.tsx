@@ -1,12 +1,11 @@
 import { type SyntheticEvent, useId, useState } from 'react';
 
+import { type AddResult } from '../lib/crate';
 import { parseSongList, type SkippedLine } from '../lib/parser';
 import { type PanelApi } from './api';
 import { plural } from './format';
 
-interface Outcome {
-  added: number;
-  duplicates: number;
+interface Outcome extends AddResult {
   skipped: SkippedLine[];
 }
 
@@ -29,7 +28,7 @@ export function ImportPanel({ api }: { api: PanelApi }) {
       setError('Paste at least one song.');
       return;
     }
-    let result = { added: 0, duplicates: 0 };
+    let result: AddResult = { added: 0, duplicates: 0, owned: 0, similar: 0 };
     if (tracks.length > 0) {
       setBusy(true);
       try {
@@ -79,14 +78,22 @@ export function ImportPanel({ api }: { api: PanelApi }) {
 }
 
 function OutcomeSummary({ outcome }: { outcome: Outcome }) {
-  const { added, duplicates, skipped } = outcome;
+  const { added, duplicates, owned, similar, skipped } = outcome;
+  const were = (count: number) => (count === 1 ? 'was' : 'were');
   return (
     <>
       <p>
         {added > 0 ? `Added ${plural(added, 'song')} to your crate.` : 'No new songs added.'}
-        {duplicates > 0 &&
-          ` ${plural(duplicates, 'song')} ${duplicates === 1 ? 'was' : 'were'} already there.`}
+        {duplicates > 0 && ` ${plural(duplicates, 'song')} ${were(duplicates)} already there.`}
+        {owned > 0 &&
+          ` Skipped ${plural(owned, 'song')} you already have; find ${owned === 1 ? 'it' : 'them'} in History.`}
       </p>
+      {similar > 0 && (
+        <p className="warn">
+          {plural(similar, 'song')} may be another version of one you have. Check{' '}
+          {similar === 1 ? 'it' : 'them'} in the crate.
+        </p>
+      )}
       {skipped.length > 0 && (
         <>
           <p className="error">

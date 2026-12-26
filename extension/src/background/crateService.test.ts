@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type CrateItem, newItem } from '../lib/crate';
+import { libraryEntry } from '../lib/library';
 import { type DownloadParams, HelperError } from '../lib/helper';
 import { type Done, type Progress, type SearchResult } from '../lib/protocol';
 import { DEFAULT_SETTINGS, type Settings } from '../lib/settings';
@@ -140,12 +141,12 @@ describe('loading', () => {
 describe('adding and removing', () => {
   it('adds new songs and skips ones already there or listed twice', async () => {
     const { service, saved } = await setup([storedItem('old', WATER)]);
-    const result = service.add([
+    const result = await service.add([
       { ...WATER, title: 'WATER' },
       PERU,
       { ...PERU, artists: ['Ed Sheeran', 'Fireboy DML'] },
     ]);
-    expect(result).toEqual({ added: 1, duplicates: 2 });
+    expect(result).toEqual({ added: 1, duplicates: 2, owned: 0, similar: 0 });
     await service.whenSaved();
     expect(saved()).toEqual([storedItem('old', WATER), newItem('item-1', PERU, 1000)]);
   });
@@ -153,7 +154,7 @@ describe('adding and removing', () => {
   it('does not save when nothing was added', async () => {
     const { service, save } = await setup([storedItem('old', WATER)]);
     save.mockClear();
-    expect(service.add([WATER])).toEqual({ added: 0, duplicates: 1 });
+    expect(await service.add([WATER])).toEqual({ added: 0, duplicates: 1, owned: 0, similar: 0 });
     await service.whenSaved();
     expect(save).not.toHaveBeenCalled();
   });
@@ -269,6 +270,93 @@ describe('matching', () => {
     await flush();
     expect(searches).toHaveLength(2); // b never started
     expect(service.list()).toEqual([]);
+  });
+});
+
+describe('the library', () => {
+  function fakeLibrary(owned: Track[], similar: Track[]) {
+    const isIn = (list: Track[], track: Track) => list.some((other) => other.title === track.title);
+    return {
+      check: vi.fn((track: Track) =>
+        Promise.resolve(
+          isIn(owned, track)
+            ? { kind: 'owned' as const, entry: libraryEntry(track, ENTRY) }
+            : isIn(similar, track)
+              ? {
+                  kind: 'similar' as const,
+                  entry: libraryEntry({ ...track, title: `${track.title} (Remix)` }, ENTRY),
+                }
+              : null,
+        ),
+      ),
+      recordDownload: vi.fn(() => Promise.resolve()),
+    };
+  }
+  const ENTRY = { source: 'scanned' as const, path: null, videoId: null, addedAt: 1 };
+
+  it('skips songs you have and flags ones like them', async () => {
+    const library = fakeLibrary([WATER], [PERU]);
+    const { service } = await setup([], { library });
+    await expect(service.add([WATER, PERU, RUSH])).resolves.toEqual({
+      added: 2,
+      duplicates: 0,
+      owned: 1,
+      similar: 1,
+    });
+    expect(service.list().map((item) => [item.track.title, item.similarTo])).toEqual([
+      ['Peru', 'Peru (Remix) - Fireboy DML, Ed Sheeran'],
+      ['Rush', undefined],
+    ]);
+  });
+
+  it('adds anything when forced', async () => {
+    const library = fakeLibrary([WATER], []);
+    const { service } = await setup([], { library });
+    await expect(service.add([WATER], true)).resolves.toMatchObject({ added: 1, owned: 0 });
+    expect(library.check).not.toHaveBeenCalled();
+    await expect(
+      service.handle({ action: 'add', tracks: [RUSH], force: true }),
+    ).resolves.toMatchObject({
+      added: 1,
+    });
+  });
+
+  it('does not add a song twice when two adds overlap', async () => {
+    const { service } = await setup([], { library: fakeLibrary([], []) });
+    const [first, second] = await Promise.all([service.add([WATER]), service.add([WATER])]);
+    expect(first.added + second.added).toBe(1);
+    expect(first.duplicates + second.duplicates).toBe(1);
+    expect(service.list()).toHaveLength(1);
+  });
+
+  it('records finished downloads, and carries on if that fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const library = fakeLibrary([], []);
+    library.recordDownload.mockRejectedValueOnce(new Error('disk full'));
+    const { service, downloads, byId } = await setup(
+      [matchedItem('a', WATER), matchedItem('b', PERU)],
+      {
+        library,
+      },
+    );
+    await service.download();
+    await flush();
+    const finish = (index: number, path: string) =>
+      downloads[index]?.resolve({ type: 'done', requestId: 'j', jobId: 'j', path, skipped: false });
+    finish(0, '/music/Water - Tyla.mp3');
+    finish(1, '/music/Peru.mp3');
+    await flush();
+    expect(library.recordDownload).toHaveBeenCalledWith(
+      WATER,
+      '/music/Water - Tyla.mp3',
+      'a-video',
+    );
+    expect(library.recordDownload).toHaveBeenCalledWith(PERU, '/music/Peru.mp3', 'b-video');
+    expect(error).toHaveBeenCalledWith(
+      'CrateDigger: could not record the download in the library',
+      expect.any(Error),
+    );
+    expect(byId('a')?.status).toBe('done');
   });
 });
 
@@ -458,6 +546,8 @@ describe('handle', () => {
     await expect(service.handle({ action: 'add', tracks: [WATER] })).resolves.toEqual({
       added: 0,
       duplicates: 1,
+      owned: 0,
+      similar: 0,
     });
     await expect(
       service.handle({ action: 'choose', id: 'a', videoId: 'a-video' }),
@@ -490,9 +580,9 @@ describe('saving', () => {
           release = resolve;
         }),
     );
-    service.add([WATER]);
-    service.add([PERU]);
-    service.add([RUSH]);
+    await service.add([WATER]);
+    await service.add([PERU]);
+    await service.add([RUSH]);
     release();
     await service.whenSaved();
     expect(save).toHaveBeenCalledTimes(2);
@@ -503,10 +593,10 @@ describe('saving', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { service, save } = await setup([]);
     save.mockRejectedValueOnce(new Error('QUOTA_BYTES'));
-    service.add([WATER]);
+    await service.add([WATER]);
     await service.whenSaved();
     expect(error).toHaveBeenCalledWith('CrateDigger: could not save the crate', expect.any(Error));
-    service.add([PERU]);
+    await service.add([PERU]);
     await service.whenSaved();
     expect(save).toHaveBeenLastCalledWith([expect.anything(), expect.anything()]);
   });
@@ -518,7 +608,7 @@ describe('saving', () => {
       loadSettings: () => Promise.resolve(DEFAULT_SETTINGS),
     });
     await service.init();
-    service.add([WATER]);
+    await service.add([WATER]);
     const [item] = service.list();
     expect(item?.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(item?.addedAt).toBeGreaterThan(1_700_000_000_000);

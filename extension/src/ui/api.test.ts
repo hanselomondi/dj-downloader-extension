@@ -118,6 +118,38 @@ describe('createPanelApi', () => {
     await expect(api.updateCrate({ action: 'clearDone' })).resolves.toBeUndefined();
   });
 
+  it('sends library commands and returns their results', async () => {
+    const sendMessage = vi.fn<PanelChrome['runtime']['sendMessage']>(() => Promise.resolve(null));
+    const api = createPanelApi(fakeChrome(sendMessage).chromeApi);
+    const library = (command: unknown) => ({ kind: 'library', command });
+
+    sendMessage.mockResolvedValueOnce({ entries: [], total: 0 });
+    await expect(api.queryLibrary('tyla', 50, 25)).resolves.toEqual({ entries: [], total: 0 });
+    expect(sendMessage).toHaveBeenLastCalledWith(
+      library({ action: 'query', text: 'tyla', offset: 50, limit: 25 }),
+    );
+    sendMessage.mockResolvedValueOnce({ found: 1, added: 1, removed: 0 });
+    await expect(api.scanLibrary()).resolves.toEqual({ found: 1, added: 1, removed: 0 });
+    await expect(api.removeFromLibrary(['k'])).resolves.toBeUndefined();
+    expect(sendMessage).toHaveBeenLastCalledWith(library({ action: 'remove', keys: ['k'] }));
+    sendMessage.mockResolvedValueOnce('- Water - Tyla\n');
+    await expect(api.exportLibrary('')).resolves.toBe('- Water - Tyla\n');
+    sendMessage.mockResolvedValueOnce({ added: 1, duplicates: 0, owned: 0, similar: 0 });
+    await expect(api.redownload(['k'])).resolves.toMatchObject({ added: 1 });
+    expect(sendMessage).toHaveBeenLastCalledWith(library({ action: 'redownload', keys: ['k'] }));
+  });
+
+  it('watches the library version', () => {
+    const { chromeApi, change, listeners } = fakeChrome();
+    const onChange = vi.fn();
+    const stop = createPanelApi(chromeApi).watchLibrary(onChange);
+    change({ crate: { newValue: [] } });
+    change({ libraryVersion: { newValue: 7 } });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    stop();
+    expect(listeners.size).toBe(0);
+  });
+
   it('turns a reported failure into an error', async () => {
     const api = createPanelApi(fakeChrome(() => Promise.resolve({ error: 'broken' })).chromeApi);
     await expect(api.updateCrate({ action: 'match' })).rejects.toThrow('broken');

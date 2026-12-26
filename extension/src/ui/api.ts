@@ -6,6 +6,12 @@ import {
   type DownloadStart,
   readCrate,
 } from '../lib/crate';
+import {
+  LIBRARY_VERSION_KEY,
+  type LibraryCommand,
+  type LibraryPage,
+  type ScanSummary,
+} from '../lib/library';
 import { isPanelFailure, type PanelRequest } from '../lib/messages';
 import { loadSettings, saveSettings, type Settings, type SettingsStorage } from '../lib/settings';
 import { type HelperStatus, statusFromError } from '../lib/status';
@@ -24,6 +30,15 @@ export interface PanelApi {
   startDownloads(ids?: string[]): Promise<DownloadStart>;
   /** Commands with no result: remove, match, choose, cancel, retry, clearDone. */
   updateCrate(command: Exclude<CrateCommand, { action: 'add' | 'download' }>): Promise<void>;
+  queryLibrary(text: string, offset: number, limit: number): Promise<LibraryPage>;
+  scanLibrary(): Promise<ScanSummary>;
+  removeFromLibrary(keys: string[]): Promise<void>;
+  /** The matching songs as a Markdown list. */
+  exportLibrary(text: string): Promise<string>;
+  /** Put songs from the library back in the crate, to download them again. */
+  redownload(keys: string[]): Promise<AddResult>;
+  /** Call `onChange` whenever the library changes. Returns a function that stops watching. */
+  watchLibrary(onChange: () => void): () => void;
 }
 
 type StorageChanges = Record<string, { newValue?: unknown }>;
@@ -49,11 +64,25 @@ const NO_ANSWER = "The extension's background worker didn't answer. Reload the e
 export function createPanelApi(chromeApi: PanelChrome): PanelApi {
   const { runtime, storage } = chromeApi;
 
-  /** Send a crate command and return its result, turning a reported failure into an error. */
-  async function crate(command: CrateCommand): Promise<unknown> {
-    const response = await runtime.sendMessage({ kind: 'crate', command });
+  /** Send a request and return its result, turning a reported failure into an error. */
+  async function send(request: PanelRequest): Promise<unknown> {
+    const response = await runtime.sendMessage(request);
     if (isPanelFailure(response)) throw new Error(response.error);
     return response;
+  }
+  const crate = (command: CrateCommand) => send({ kind: 'crate', command });
+  const library = (command: LibraryCommand) => send({ kind: 'library', command });
+
+  /** Watch one storage key in the local area. */
+  function watch(key: string, onChange: (value: unknown) => void): () => void {
+    const listener: ChangeListener = (changes, areaName) => {
+      const change = changes[key];
+      if (areaName === 'local' && change) onChange(change.newValue);
+    };
+    storage.onChanged.addListener(listener);
+    return () => {
+      storage.onChanged.removeListener(listener);
+    };
   }
 
   return {
@@ -72,21 +101,27 @@ export function createPanelApi(chromeApi: PanelChrome): PanelApi {
     async loadCrate() {
       return readCrate((await storage.local.get(CRATE_KEY))[CRATE_KEY]);
     },
-    watchCrate(onChange) {
-      const listener: ChangeListener = (changes, areaName) => {
-        const change = changes[CRATE_KEY];
-        if (areaName === 'local' && change) onChange(readCrate(change.newValue));
-      };
-      storage.onChanged.addListener(listener);
-      return () => {
-        storage.onChanged.removeListener(listener);
-      };
-    },
+    watchCrate: (onChange) =>
+      watch(CRATE_KEY, (value) => {
+        onChange(readCrate(value));
+      }),
     addTracks: async (tracks) => (await crate({ action: 'add', tracks })) as AddResult,
     startDownloads: async (ids) =>
       (await crate(ids ? { action: 'download', ids } : { action: 'download' })) as DownloadStart,
     async updateCrate(command) {
       await crate(command);
     },
+    queryLibrary: async (text, offset, limit) =>
+      (await library({ action: 'query', text, offset, limit })) as LibraryPage,
+    scanLibrary: async () => (await library({ action: 'scan' })) as ScanSummary,
+    async removeFromLibrary(keys) {
+      await library({ action: 'remove', keys });
+    },
+    exportLibrary: async (text) => (await library({ action: 'export', text })) as string,
+    redownload: async (keys) => (await library({ action: 'redownload', keys })) as AddResult,
+    watchLibrary: (onChange) =>
+      watch(LIBRARY_VERSION_KEY, () => {
+        onChange();
+      }),
   };
 }

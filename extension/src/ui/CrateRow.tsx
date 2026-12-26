@@ -39,6 +39,9 @@ export function CrateRow({ item, api, helperReady, run }: CrateRowProps) {
           </button>
         )}
       </div>
+      {item.similarTo && item.status !== 'done' && (
+        <p className="item-status warn">You may already have this: {item.similarTo}</p>
+      )}
       {match && item.status !== 'done' && <MatchSummary candidate={match} />}
       <StatusLine item={item} match={match} />
       <div className="item-actions">
