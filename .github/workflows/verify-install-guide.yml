@@ -1,0 +1,211 @@
+name: Verify installation guide
+
+on:
+  push:
+    branches: [verify-install-guide]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build artifacts
+        run: |
+          pnpm install --frozen-lockfile
+          (cd extension && pnpm zip)
+          (cd helper && uv build)
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Follow the Linux guide
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Downloads"
+          cp helper/dist/cratedigger_helper-*-py3-none-any.whl "$HOME/Downloads/"
+          cp extension/.output/cratedigger-extension-v*.zip "$HOME/Downloads/"
+
+          # setup-uv puts ~/.local/bin on PATH and hosted runners export PSModulePath;
+          # undo both so uv detects bash and starts from a clean shell.
+          unset UV_TOOL_DIR UV_TOOL_BIN_DIR PSModulePath
+          export SHELL=/bin/bash
+          PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$HOME/.local/bin" | paste -sd: -)"
+          export PATH
+          if command -v cratedigger-helper >/dev/null; then
+            echo "helper unexpectedly already on PATH"; exit 1
+          fi
+          uv tool install "$HOME/Downloads/"cratedigger_helper-*.whl
+          if command -v cratedigger-helper >/dev/null; then
+            echo "helper unexpectedly on PATH before update-shell"; exit 1
+          fi
+          uv tool update-shell
+          echo "--- bashrc tail ---"
+          tail -20 "$HOME/.bashrc" || true
+          echo "--- new shell check ---"
+          new_shell_output="$(bash -ic 'command -v cratedigger-helper' 2>/dev/null)"
+          grep -qxF "$HOME/.local/bin/cratedigger-helper" <<< "$new_shell_output"
+          bash -ic 'cratedigger-helper --version' 2>/dev/null | grep -q '^cratedigger-helper '
+          export PATH="$HOME/.local/bin:$PATH"
+          cratedigger-helper --version
+          test -x "$HOME/.local/bin/cratedigger-helper"
+
+          cratedigger-helper install
+          manifest="$HOME/.config/google-chrome/NativeMessagingHosts/com.cratedigger.helper.json"
+          test -f "$manifest"
+          cat "$manifest"
+          python3 - "$manifest" <<'PY'
+          import json, os, sys
+          data = json.load(open(sys.argv[1]))
+          assert data["name"] == "com.cratedigger.helper", data
+          assert data["type"] == "stdio", data
+          assert data["allowed_origins"] == ["chrome-extension://aoebllkjmoebbillpmigofagijhhcjph/"], data
+          assert os.access(data["path"], os.X_OK), data["path"]
+          PY
+
+          ffmpeg -version | head -1
+
+          mkdir -p "$HOME/Applications/cratedigger-extension"
+          unzip -q "$HOME/Downloads/"cratedigger-extension-*.zip -d "$HOME/Applications/cratedigger-extension"
+          test -f "$HOME/Applications/cratedigger-extension/manifest.json"
+          python3 - "$HOME/Applications/cratedigger-extension/manifest.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1]))
+          print("extension version", data["version"])
+          assert "key" in data, "pinned extension id missing"
+          PY
+
+          cratedigger-helper uninstall
+          test ! -f "$manifest"
+          cratedigger-helper uninstall | grep -q "Nothing to remove"
+
+          cratedigger-helper install
+          test -f "$manifest"
+          echo "Linux guide verification OK"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build artifacts
+        run: |
+          pnpm install --frozen-lockfile
+          Push-Location extension; pnpm zip; Pop-Location
+          Push-Location helper; uv build; Pop-Location
+      - name: Install ffmpeg
+        run: |
+          # Hosted runners don't include winget; install the same tool with Chocolatey.
+          choco install ffmpeg -y --no-progress
+          $chocoBin = Join-Path $env:ProgramData 'chocolatey\bin'
+          if (Test-Path (Join-Path $chocoBin 'ffmpeg.exe')) {
+            Add-Content -Path $env:GITHUB_PATH -Value $chocoBin
+          }
+      - name: Check prereqs
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Write-Host "ffmpeg:"; (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
+          Get-Command ffmpeg | ForEach-Object { & $_.Source -version | Select-Object -First 1 }
+          $chrome = @(
+            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+            "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+            "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+          ) | Where-Object { Test-Path $_ }
+          Write-Host "Chrome: $chrome"
+          Write-Host "uv: $(uv --version)"
+          Write-Host "PATH before: $env:Path"
+      - name: Follow the Windows guide
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $downloads = Join-Path $env:USERPROFILE 'Downloads'
+          New-Item -ItemType Directory -Force -Path $downloads | Out-Null
+          $wheel = (Get-ChildItem helper/dist/cratedigger_helper-*-py3-none-any.whl).FullName
+          $zip = (Get-ChildItem extension/.output/cratedigger-extension-v*.zip).FullName
+          Copy-Item $wheel $downloads
+          Copy-Item $zip $downloads
+
+          # setup-uv overrides tool dirs and PATH; undo that to mirror a clean install.
+          Remove-Item Env:UV_TOOL_DIR, Env:UV_TOOL_BIN_DIR -ErrorAction SilentlyContinue
+          $toolBin = Join-Path $env:USERPROFILE '.local\bin'
+          $env:Path = (($env:Path -split ';') | Where-Object {
+            $_ -and $_ -ne $toolBin -and $_ -notlike '*\uv-tool-bin-dir'
+          }) -join ';'
+          if (Get-Command cratedigger-helper -ErrorAction SilentlyContinue) {
+            throw "helper unexpectedly already on PATH"
+          }
+          uv tool install (Join-Path $downloads (Split-Path $wheel -Leaf))
+          if (Get-Command cratedigger-helper -ErrorAction SilentlyContinue) {
+            throw "helper unexpectedly on PATH before update-shell"
+          }
+          uv tool update-shell
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          Write-Host "User PATH after update-shell: $userPath"
+          $expandedUserEntries = $userPath -split ';' | ForEach-Object {
+            [Environment]::ExpandEnvironmentVariables($_)
+          }
+          if ($expandedUserEntries -notcontains $toolBin) {
+            throw "uv tool update-shell did not add $toolBin to user PATH"
+          }
+          $env:Path = "$toolBin;$env:Path"
+          Get-Command cratedigger-helper | Format-List
+          cratedigger-helper --version
+
+          cratedigger-helper install
+          $manifest = Join-Path $env:LOCALAPPDATA 'CrateDigger\com.cratedigger.helper.json'
+          if (-not (Test-Path $manifest)) { throw "manifest missing: $manifest" }
+          Get-Content $manifest
+          $data = Get-Content $manifest -Raw | ConvertFrom-Json
+          if ($data.name -ne 'com.cratedigger.helper') { throw "bad name: $($data.name)" }
+          if ($data.type -ne 'stdio') { throw "bad type: $($data.type)" }
+          if ($data.allowed_origins.Count -ne 1 -or $data.allowed_origins[0] -ne 'chrome-extension://aoebllkjmoebbillpmigofagijhhcjph/') { throw "bad origins: $($data.allowed_origins)" }
+          if (-not (Test-Path $data.path)) { throw "helper path does not exist: $($data.path)" }
+          if ($data.path -notmatch 'cratedigger-helper(\.exe)?$') { throw "unexpected helper path: $($data.path)" }
+
+          $keys = @(
+            'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.cratedigger.helper',
+            'HKCU:\Software\Chromium\NativeMessagingHosts\com.cratedigger.helper',
+            'HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.cratedigger.helper',
+            'HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.cratedigger.helper'
+          )
+          foreach ($key in $keys) {
+            if (-not (Test-Path $key)) { throw "missing registry key: $key" }
+            $val = (Get-ItemProperty -Path $key).'(default)'
+            Write-Host "$key = $val"
+            if ($val -ne $manifest) { throw "wrong registry value for $key`: $val" }
+          }
+
+          $extDir = Join-Path $env:USERPROFILE 'CrateDigger\extension'
+          Expand-Archive -Path (Join-Path $downloads (Split-Path $zip -Leaf)) -DestinationPath $extDir -Force
+          if (-not (Test-Path (Join-Path $extDir 'manifest.json'))) { throw "unzipped extension missing manifest" }
+          Get-Content (Join-Path $extDir 'manifest.json') | Select-Object -First 5
+
+          cratedigger-helper uninstall
+          if (Test-Path $manifest) { throw "manifest still exists after uninstall" }
+          foreach ($key in $keys) {
+            if (Test-Path $key) { throw "registry key still exists after uninstall: $key" }
+          }
+          $again = cratedigger-helper uninstall
+          if (($again -join "`n") -notmatch 'Nothing to remove') { throw "unexpected second uninstall output: $again" }
+
+          cratedigger-helper install
+          if (-not (Test-Path $manifest)) { throw "reinstall failed" }
+          echo "Windows guide verification OK"
