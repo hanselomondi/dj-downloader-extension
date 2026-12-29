@@ -51,6 +51,20 @@ test.describe('without a helper', () => {
     await card.getByRole('button', { name: 'Check again' }).click();
     await expect(card.getByRole('status')).toHaveText('Helper connected');
   });
+
+  test('walks through setup on the first run', async ({ context, extensionId, installHelper }) => {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+    const setup = page.getByRole('region', { name: 'Set up the CrateDigger helper' });
+    await expect(setup).toBeVisible();
+    await expect(setup.getByRole('link', { name: 'installation guide' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Settings' })).toBeVisible();
+
+    installHelper('ok');
+    await setup.getByRole('button', { name: 'Check again' }).click();
+    await expect(setup).toBeHidden();
+    await expect(page.getByText(/your crate is empty/i)).toBeVisible();
+  });
 });
 
 const problems: [HelperScenario, string, RegExp][] = [

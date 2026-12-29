@@ -114,9 +114,17 @@ describe('CratePanel', () => {
 
     api.updateCrate.mockRejectedValueOnce(new Error('worker gone')).mockRejectedValueOnce('odd');
     await user.click(screen.getByRole('button', { name: 'Remove Water - Tyla' }));
-    expect(await screen.findByText('Something went wrong: worker gone')).toBeInTheDocument();
+    expect(
+      await screen.findByText("Couldn't remove Water - Tyla: worker gone"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Remove Water - Tyla' }));
-    expect(await screen.findByText('Something went wrong: odd')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't remove Water - Tyla: odd")).toBeInTheDocument();
+
+    api.startDownloads.mockRejectedValueOnce(new Error('helper offline'));
+    await user.click(screen.getByRole('button', { name: 'Download all (1)' }));
+    expect(
+      await screen.findByText("Couldn't start the downloads: helper offline"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -187,10 +195,9 @@ describe('CrateRow', () => {
     const r = row('Water - Tyla');
     expect(r.getByText('Ready to download.')).toBeInTheDocument();
     expect(r.getByText('· Tyla · 3:21')).toBeInTheDocument();
-    expect(r.getByRole('link', { name: 'Listen' })).toHaveAttribute(
-      'href',
-      'https://music.youtube.com/watch?v=best',
-    );
+    expect(
+      r.getByRole('link', { name: 'Listen to Water by Tyla on YouTube Music' }),
+    ).toHaveAttribute('href', 'https://music.youtube.com/watch?v=best');
     await user.click(r.getByRole('button', { name: 'Remove Water - Tyla' }));
     expect(api.updateCrate).toHaveBeenCalledWith({ action: 'remove', ids: ['m'] });
   });
@@ -198,18 +205,18 @@ describe('CrateRow', () => {
   it('lets you pick another match', async () => {
     const { api, user } = renderPanel([MATCHED]);
     const r = row('Water - Tyla');
-    const toggle = r.getByRole('button', { name: 'Change match' });
+    const toggle = r.getByRole('button', { name: 'Change match for Water - Tyla' });
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const picker = within(r.getByRole('group', { name: 'Matches for Water - Tyla' }));
     expect(picker.getByLabelText('Water · Tyla · 3:21')).toBeChecked();
-    expect(picker.getAllByRole('link', { name: 'Listen' })).toHaveLength(2);
+    expect(picker.getAllByRole('link', { name: /^Listen to / })).toHaveLength(2);
     await user.click(picker.getByLabelText('Water (Live) · Tyla · video'));
     expect(api.updateCrate).toHaveBeenCalledWith({ action: 'choose', id: 'm', videoId: 'other' });
     expect(r.queryByRole('group')).not.toBeInTheDocument();
 
-    await user.click(r.getByRole('button', { name: 'Change match' }));
-    await user.click(r.getByRole('button', { name: 'Keep this match' }));
+    await user.click(r.getByRole('button', { name: 'Change match for Water - Tyla' }));
+    await user.click(r.getByRole('button', { name: 'Keep this match for Water - Tyla' }));
     expect(r.queryByRole('group')).not.toBeInTheDocument();
   });
 
@@ -257,8 +264,8 @@ describe('CrateRow', () => {
       '40',
     );
     expect(water.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
-    expect(water.queryByRole('button', { name: 'Change match' })).not.toBeInTheDocument();
-    await user.click(water.getByRole('button', { name: 'Cancel' }));
+    expect(water.queryByRole('button', { name: /Change match/ })).not.toBeInTheDocument();
+    await user.click(water.getByRole('button', { name: 'Cancel download for Water - Tyla' }));
     expect(api.updateCrate).toHaveBeenCalledWith({ action: 'cancel', id: 'm' });
     expect(
       row('Calm Down (feat. Selena Gomez) - Rema, Selena Gomez').getByRole('progressbar', {
@@ -269,13 +276,13 @@ describe('CrateRow', () => {
 
   it('retries a failed song when the helper is ready', async () => {
     const { api, user } = renderPanel([item('f', { status: 'failed', error: 'boom' })]);
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(screen.getByRole('button', { name: 'Try again for Water - Tyla' }));
     expect(api.updateCrate).toHaveBeenCalledWith({ action: 'retry', id: 'f' });
   });
 
   it('cannot retry without the helper', () => {
     renderPanel([item('f', { status: 'no-match' })], { helperReady: false });
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Try again for Water - Tyla' })).toBeDisabled();
   });
 
   it('hides the match once the song is saved, and offers no picker with one candidate', () => {
@@ -285,7 +292,7 @@ describe('CrateRow', () => {
         'one',
         {
           status: 'matched',
-          candidates: [candidate('solo', { thumbnailUrl: null })],
+          candidates: [candidate('solo', { title: 'Calm Down', thumbnailUrl: null, artists: [] })],
           chosen: 'solo',
         },
         CALM,
@@ -293,7 +300,8 @@ describe('CrateRow', () => {
     ]);
     expect(row('Water - Tyla').queryByRole('link')).not.toBeInTheDocument();
     const calm = row('Calm Down (feat. Selena Gomez) - Rema, Selena Gomez');
-    expect(calm.queryByRole('button', { name: 'Change match' })).not.toBeInTheDocument();
+    expect(calm.queryByRole('button', { name: /Change match/ })).not.toBeInTheDocument();
     expect(calm.queryByRole('img')).not.toBeInTheDocument();
+    expect(calm.getByRole('link', { name: 'Listen to Calm Down on YouTube Music' })).toBeVisible();
   });
 });

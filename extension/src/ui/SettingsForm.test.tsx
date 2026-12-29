@@ -83,12 +83,12 @@ describe('SettingsForm', () => {
     await user.type(folder, '/music');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(
-      await screen.findByText("Couldn't save: QUOTA_BYTES quota exceeded"),
+      await screen.findByText("Couldn't save your settings: QUOTA_BYTES quota exceeded"),
     ).toBeInTheDocument();
 
     api.saveSettings.mockRejectedValueOnce('disk full');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText("Couldn't save: disk full")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't save your settings: disk full")).toBeInTheDocument();
   });
 
   it('ignores settings that load after it is gone', async () => {

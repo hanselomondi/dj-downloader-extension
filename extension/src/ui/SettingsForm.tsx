@@ -3,6 +3,7 @@ import { type SyntheticEvent, useEffect, useId, useState } from 'react';
 import { type Bitrate, BITRATES } from '../lib/protocol';
 import { outputDirProblem, type Settings } from '../lib/settings';
 import { type PanelApi } from './api';
+import { errorMessage } from './format';
 
 type SaveState = { kind: 'idle' } | { kind: 'saved' } | { kind: 'failed'; message: string };
 
@@ -47,7 +48,7 @@ function SettingsFields({ api, initial }: { api: PanelApi; initial: Settings }) 
       await api.saveSettings(settings);
       setSave({ kind: 'saved' });
     } catch (error) {
-      setSave({ kind: 'failed', message: error instanceof Error ? error.message : String(error) });
+      setSave({ kind: 'failed', message: errorMessage(error) });
     }
   }
   const isMp3 = settings.format === 'mp3';
@@ -108,7 +109,7 @@ function SettingsFields({ api, initial }: { api: PanelApi; initial: Settings }) 
         <button type="submit">Save</button>
         <span role="status" className={save.kind === 'failed' ? 'error' : undefined}>
           {save.kind === 'saved' && 'Saved'}
-          {save.kind === 'failed' && `Couldn't save: ${save.message}`}
+          {save.kind === 'failed' && `Couldn't save your settings: ${save.message}`}
         </span>
       </div>
     </form>

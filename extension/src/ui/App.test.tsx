@@ -46,6 +46,32 @@ describe('App', () => {
     expect(api.getHelperStatus).toHaveBeenCalledTimes(2);
   });
 
+  it('shows setup steps when the helper is missing on first run', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    let answer: (status: HelperStatus) => void = () => undefined;
+    api.getHelperStatus.mockResolvedValueOnce({ state: 'not-installed' }).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    render(<App api={api} />);
+    const setup = await screen.findByRole('region', { name: 'Set up the CrateDigger helper' });
+    expect(within(setup).getByRole('link', { name: 'installation guide' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('docs/installation.md') as unknown,
+    );
+    expect(setup).toHaveTextContent(/cratedigger-helper install/);
+    expect(screen.queryByText(/Your crate is empty/)).not.toBeInTheDocument();
+
+    const check = within(setup).getByRole('button', { name: 'Check again' });
+    await user.click(check);
+    expect(within(setup).getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    answer(CONNECTED);
+    expect(await screen.findByText(/Your crate is empty/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Set up the CrateDigger helper' })).toBeNull();
+  });
+
   it('shows the helper version when the protocol does not match', async () => {
     const user = userEvent.setup();
     const api = fakeApi({

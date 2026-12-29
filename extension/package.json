@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
-    "docs:screenshots": "playwright test --grep @screenshot"
+    "docs:screenshots": "pnpm build && playwright test --grep @screenshot"
   },
   "dependencies": {
     "react": "^19.3.1",

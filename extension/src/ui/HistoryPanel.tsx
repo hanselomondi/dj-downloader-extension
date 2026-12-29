@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from 'react';
 import { type LibraryEntry, type LibraryPage } from '../lib/library';
 import { displayName } from '../lib/track';
 import { type PanelApi } from './api';
-import { formatDate, plural } from './format';
+import { errorMessage, formatDate, plural } from './format';
 import { saveTextFile } from './saveTextFile';
 
 export const PAGE_SIZE = 50;
@@ -45,7 +45,7 @@ export function HistoryPanel({ api, helperReady }: HistoryPanelProps) {
       },
       (error: unknown) => {
         if (live)
-          setNotice({ tone: 'error', text: `Couldn't load your library: ${message(error)}` });
+          setNotice({ tone: 'error', text: `Couldn't load your library: ${errorMessage(error)}` });
       },
     );
     return () => {
@@ -53,19 +53,19 @@ export function HistoryPanel({ api, helperReady }: HistoryPanelProps) {
     };
   }, [api, text, limit, version]);
 
-  /** Run an action, showing what it reports or why it failed. */
-  async function run(action: () => Promise<string>) {
+  /** Run an action, showing what it reports or why it failed in context. */
+  async function run(action: string, work: () => Promise<string>) {
     setNotice(null);
     try {
-      setNotice({ tone: 'ok', text: await action() });
+      setNotice({ tone: 'ok', text: await work() });
     } catch (error) {
-      setNotice({ tone: 'error', text: message(error) });
+      setNotice({ tone: 'error', text: `Couldn't ${action}: ${errorMessage(error)}` });
     }
   }
 
   async function scan() {
     setScanning(true);
-    await run(async () => {
+    await run('scan your folder', async () => {
       const { found, added, removed } = await api.scanLibrary();
       const details = [
         `${String(added)} new`,
@@ -77,7 +77,7 @@ export function HistoryPanel({ api, helperReady }: HistoryPanelProps) {
   }
 
   return (
-    <div className="history">
+    <div className="history" aria-busy={scanning}>
       <div className="toolbar">
         <button type="button" disabled={!helperReady || scanning} onClick={() => void scan()}>
           {scanning ? 'Scanning…' : 'Scan folder'}
@@ -86,7 +86,7 @@ export function HistoryPanel({ api, helperReady }: HistoryPanelProps) {
           type="button"
           disabled={!page?.total}
           onClick={() =>
-            void run(async () => {
+            void run('export your library', async () => {
               saveTextFile(EXPORT_NAME, await api.exportLibrary(text));
               return `Saved the list as ${EXPORT_NAME}.`;
             })
@@ -132,13 +132,13 @@ export function HistoryPanel({ api, helperReady }: HistoryPanelProps) {
                 key={entry.key}
                 entry={entry}
                 onRedownload={() =>
-                  void run(async () => {
+                  void run('add the song to your crate', async () => {
                     const { added } = await api.redownload([entry.key]);
                     return added > 0 ? 'Added to your crate.' : "It's already in your crate.";
                   })
                 }
                 onRemove={() =>
-                  void run(async () => {
+                  void run('remove the song from your history', async () => {
                     await api.removeFromLibrary([entry.key]);
                     return `Removed ${displayName(entry.track)} from your history.`;
                   })
@@ -190,14 +190,10 @@ function HistoryRow({ entry, onRedownload, onRemove }: HistoryRowProps) {
         {origin}
       </p>
       <div className="item-actions">
-        <button type="button" onClick={onRedownload}>
+        <button type="button" aria-label={`Download again: ${name}`} onClick={onRedownload}>
           Download again
         </button>
       </div>
     </li>
   );
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

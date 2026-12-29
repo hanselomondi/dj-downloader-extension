@@ -81,7 +81,9 @@ describe('ImportPanel', () => {
   it('asks for something to import', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Add to crate' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Paste at least one song.');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Paste at least one song, one per line, as Song - Artist.',
+    );
   });
 
   it('reports a failure and keeps the text', async () => {
@@ -90,9 +92,11 @@ describe('ImportPanel', () => {
     const { user, box } = setup(api);
     await user.type(box, 'Water - Tyla');
     await user.click(screen.getByRole('button', { name: 'Add to crate' }));
-    expect(screen.getByRole('status')).toHaveTextContent("Couldn't add the songs: worker gone");
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Couldn't add songs to your crate: worker gone",
+    );
     expect(box).toHaveValue('Water - Tyla');
     await user.click(screen.getByRole('button', { name: 'Add to crate' }));
-    expect(screen.getByRole('status')).toHaveTextContent("Couldn't add the songs: odd");
+    expect(screen.getByRole('status')).toHaveTextContent("Couldn't add songs to your crate: odd");
   });
 });

@@ -16,7 +16,7 @@ describe('describeStatus', () => {
   it.each<[HelperStatus, string, RegExp]>([
     [{ ...CONNECTED, ffmpegAvailable: false }, 'ffmpeg missing', /Install ffmpeg/],
     [{ state: 'not-installed' }, 'Helper not found', /cratedigger-helper install/],
-    [{ state: 'forbidden' }, 'Helper blocked', /isn't set up for this extension/],
+    [{ state: 'forbidden' }, 'Helper blocked', /isn't registered for this extension/],
     [
       { state: 'error', message: 'Native host has exited.' },
       'Helper error',

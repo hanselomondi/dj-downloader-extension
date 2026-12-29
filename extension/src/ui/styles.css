@@ -1,13 +1,16 @@
 :root {
   color-scheme: light dark;
   font-size: 14px;
-  --accent: #1db954;
-  --ok: #1a8f45;
-  --warn: #b26a00;
-  --bad: #c62828;
-  --pending: #888;
-  --border: color-mix(in srgb, currentColor 18%, transparent);
-  --muted: color-mix(in srgb, currentColor 65%, transparent);
+  --accent: light-dark(#0f7a3d, #4fd18b);
+  --on-accent: light-dark(#fff, #05210f);
+  --link: light-dark(#0b57d0, #8ab4f8);
+  --ok: light-dark(#18733a, #58d68d);
+  --warn: light-dark(#8a5300, #f2b84b);
+  --bad: light-dark(#b3261e, #ff8a80);
+  --pending: light-dark(#666, #aaa);
+  --border: color-mix(in srgb, currentColor 24%, transparent);
+  --control-border: color-mix(in srgb, currentColor 45%, transparent);
+  --muted: color-mix(in srgb, currentColor 72%, transparent);
 }
 
 /* Chrome gives extension pages its own body font at 75% size; use ours instead. */
@@ -15,6 +18,12 @@ body {
   margin: 0;
   font-family: system-ui, sans-serif;
   font-size: 1rem;
+  background: Canvas;
+  color: CanvasText;
+}
+
+a {
+  color: var(--link);
 }
 
 .app {
@@ -49,7 +58,7 @@ button {
   cursor: pointer;
   padding: 4px 12px;
   border-radius: 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: transparent;
   color: inherit;
 }
@@ -62,7 +71,7 @@ button:disabled {
 button[type='submit'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 :focus-visible {
@@ -157,7 +166,7 @@ button[type='submit'] {
 .settings input,
 .settings select {
   padding: 6px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -187,7 +196,7 @@ button[type='submit'] {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .muted {
@@ -226,7 +235,7 @@ button.primary {
     0.9rem ui-monospace,
     monospace;
   padding: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -272,6 +281,11 @@ button.primary {
 }
 
 button.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
   border: none;
   padding: 0 6px;
   font-size: 1.1rem;
@@ -318,7 +332,7 @@ button.icon {
 
 .picker {
   margin: 8px 0 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   font-size: 0.9rem;
 }
@@ -354,7 +368,7 @@ button.icon {
   box-sizing: border-box;
   margin-top: 12px;
   padding: 6px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: transparent;
   color: inherit;
@@ -378,4 +392,37 @@ button.icon {
 .confirm .actions {
   flex-wrap: wrap;
   margin-top: 8px;
+}
+
+.setup {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.setup h2 {
+  margin-top: 0;
+}
+
+.setup p {
+  margin: 8px 0;
+}
+
+.setup-steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.setup-steps li + li {
+  margin-top: 6px;
+}
+
+code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font:
+    0.9em ui-monospace,
+    monospace;
 }

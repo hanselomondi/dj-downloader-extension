@@ -36,7 +36,11 @@ CrateDigger never asks for your Spotify password. It only reads song names from 
 
 ## Screenshots
 
-> Screenshots are generated from the real interface as features land. They will appear here from v0.5.0 onwards.
+![Recording: adding a song from Spotify, then matching and downloading it in the CrateDigger side panel](docs/screenshots/hero.gif)
+
+![CrateDigger side panel with two songs matched and ready to download](docs/screenshots/side-panel.png)
+
+![CrateDigger's + Crate buttons on a Spotify playlist](docs/screenshots/spotify-button.png)
 
 ## Getting started
 

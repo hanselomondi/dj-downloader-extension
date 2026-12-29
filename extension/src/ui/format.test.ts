@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { fileName, formatDate, formatDuration, plural, previewUrl, stageLabel } from './format';
+import {
+  errorMessage,
+  fileName,
+  formatDate,
+  formatDuration,
+  plural,
+  previewUrl,
+  stageLabel,
+} from './format';
 
 describe('format helpers', () => {
   it('formats durations', () => {
@@ -27,6 +35,11 @@ describe('format helpers', () => {
     expect(fileName('/music/a.mp3')).toBe('a.mp3');
     expect(fileName('C:\\Music\\b.mp3')).toBe('b.mp3');
     expect(fileName('c.mp3')).toBe('c.mp3');
+  });
+
+  it('turns anything thrown into a message', () => {
+    expect(errorMessage(new Error('offline'))).toBe('offline');
+    expect(errorMessage('odd')).toBe('odd');
   });
 });
 

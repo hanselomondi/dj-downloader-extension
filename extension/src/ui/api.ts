@@ -59,7 +59,8 @@ export interface PanelChrome {
   };
 }
 
-const NO_ANSWER = "The extension's background worker didn't answer. Reload the extension.";
+const NO_ANSWER =
+  "CrateDigger's background worker didn't answer. Reload the extension in chrome://extensions and try again.";
 
 export function createPanelApi(chromeApi: PanelChrome): PanelApi {
   const { runtime, storage } = chromeApi;

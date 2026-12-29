@@ -51,7 +51,7 @@ describe('statusFromError', () => {
       {
         state: 'error',
         message:
-          "The helper is registered but couldn't start. Run cratedigger-helper install again.",
+          "The helper is registered but couldn't start. Run cratedigger-helper install again, then restart Chrome completely.",
       },
     ],
     ['Native host has exited.', { state: 'error', message: 'Native host has exited.' }],

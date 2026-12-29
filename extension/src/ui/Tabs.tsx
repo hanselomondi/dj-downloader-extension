@@ -36,7 +36,7 @@ export function Tabs<Id extends string>({ label, tabs, selected, onSelect }: Tab
 
   return (
     <>
-      <div role="tablist" aria-label={label} className="tabs">
+      <div role="tablist" aria-label={label} aria-orientation="horizontal" className="tabs">
         {tabs.map((tab, index) => (
           <button
             key={tab.id}

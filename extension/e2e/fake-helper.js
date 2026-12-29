@@ -35,6 +35,7 @@ const SONGS = {
     result('water-cover', 'Water (Cover)', ['Someone Else']),
     result('water', 'Water', ['Tyla']),
   ],
+  'Rema Selena Gomez Calm Down': [result('calm-down', 'Calm Down', ['Rema', 'Selena Gomez'])],
   'Snail Slow Song': [result('slow', 'Slow Song', ['Snail'])],
   // Only a lookalike by someone else: an uncertain match.
   'Mystery Unknown Track': [result('unsure', 'Unknown Track', ['Someone Else'])],

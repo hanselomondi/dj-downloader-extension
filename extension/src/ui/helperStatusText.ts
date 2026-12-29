@@ -37,7 +37,7 @@ export function describeStatus(status: HelperStatus | null): StatusText {
         tone: 'bad',
         label: 'Helper not found',
         detail:
-          'Install the CrateDigger helper and run cratedigger-helper install, then restart Chrome completely.',
+          'Install the CrateDigger helper, run cratedigger-helper install, then restart Chrome completely. The installation guide walks you through it.',
         showGuide: true,
       };
     case 'forbidden':
@@ -45,14 +45,14 @@ export function describeStatus(status: HelperStatus | null): StatusText {
         tone: 'bad',
         label: 'Helper blocked',
         detail:
-          "The helper is installed but isn't set up for this extension. Run cratedigger-helper install again, then restart Chrome completely.",
+          "The helper is installed but isn't registered for this extension. Run cratedigger-helper install again, then restart Chrome completely.",
         showGuide: true,
       };
     case 'error':
       return {
         tone: 'bad',
         label: 'Helper error',
-        detail: `${status.message} The helper's log file has the details.`,
+        detail: `${status.message} Check the helper's log file for details; if it keeps happening, reinstall the helper and restart Chrome.`,
         showGuide: true,
       };
   }
@@ -68,21 +68,21 @@ function describeIncompatible(
       return {
         tone: 'bad',
         label: 'Helper outdated',
-        detail: `${versions} Update the helper to the same release as the extension.`,
+        detail: `${versions} Update the helper to the same release as the extension, run cratedigger-helper install, then restart Chrome completely.`,
         showGuide: true,
       };
     case 'extension-outdated':
       return {
         tone: 'bad',
         label: 'Extension outdated',
-        detail: `${versions} Update the extension to the same release as the helper.`,
+        detail: `${versions} Update the extension to the same release as the helper, then reload it in chrome://extensions.`,
         showGuide: true,
       };
     case 'invalid':
       return {
         tone: 'bad',
         label: 'Helper not recognised',
-        detail: `${versions} Reinstall both from the same release.`,
+        detail: `${versions} Reinstall both the extension and helper from the same release.`,
         showGuide: true,
       };
   }

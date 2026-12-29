@@ -45,10 +45,9 @@ test('imports, matches and downloads a list', async ({ context, extensionId }) =
   await page.getByRole('button', { name: 'Find matches (2)' }).click();
   const water = song(page, 'Water - Tyla');
   await expect(water).toContainText('Ready to download.');
-  await expect(water.getByRole('link', { name: 'Listen' })).toHaveAttribute(
-    'href',
-    'https://music.youtube.com/watch?v=water',
-  );
+  await expect(
+    water.getByRole('link', { name: 'Listen to Water by Tyla on YouTube Music' }),
+  ).toHaveAttribute('href', 'https://music.youtube.com/watch?v=water');
   await expect(song(page, 'Nobody Knows - Ghost')).toContainText('No match found');
 
   await page.getByRole('button', { name: 'Download all (1)' }).click();

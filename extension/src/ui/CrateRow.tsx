@@ -10,8 +10,8 @@ interface CrateRowProps {
   item: CrateItem;
   api: PanelApi;
   helperReady: boolean;
-  /** Run a crate change, reporting any failure. */
-  run: (change: () => Promise<unknown>) => void;
+  /** Run a crate change, reporting any failure in the context of `action`. */
+  run: (action: string, change: () => Promise<unknown>) => void;
 }
 
 export function CrateRow({ item, api, helperReady, run }: CrateRowProps) {
@@ -32,7 +32,7 @@ export function CrateRow({ item, api, helperReady, run }: CrateRowProps) {
             aria-label={`Remove ${name}`}
             title="Remove from crate"
             onClick={() => {
-              run(() => api.updateCrate({ action: 'remove', ids: [item.id] }));
+              run(`remove ${name}`, () => api.updateCrate({ action: 'remove', ids: [item.id] }));
             }}
           >
             ×
@@ -49,6 +49,7 @@ export function CrateRow({ item, api, helperReady, run }: CrateRowProps) {
           <button
             type="button"
             aria-expanded={picking}
+            aria-label={picking ? `Keep this match for ${name}` : `Change match for ${name}`}
             onClick={() => {
               setPicking(!picking);
             }}
@@ -60,8 +61,9 @@ export function CrateRow({ item, api, helperReady, run }: CrateRowProps) {
           <button
             type="button"
             disabled={!helperReady}
+            aria-label={`Try again for ${name}`}
             onClick={() => {
-              run(() => api.updateCrate({ action: 'retry', id: item.id }));
+              run(`try again for ${name}`, () => api.updateCrate({ action: 'retry', id: item.id }));
             }}
           >
             Try again
@@ -70,8 +72,11 @@ export function CrateRow({ item, api, helperReady, run }: CrateRowProps) {
         {(item.status === 'queued' || item.status === 'downloading') && (
           <button
             type="button"
+            aria-label={`Cancel download for ${name}`}
             onClick={() => {
-              run(() => api.updateCrate({ action: 'cancel', id: item.id }));
+              run(`cancel the download for ${name}`, () =>
+                api.updateCrate({ action: 'cancel', id: item.id }),
+              );
             }}
           >
             Cancel
@@ -84,7 +89,9 @@ export function CrateRow({ item, api, helperReady, run }: CrateRowProps) {
           name={name}
           onChoose={(videoId) => {
             setPicking(false);
-            run(() => api.updateCrate({ action: 'choose', id: item.id, videoId }));
+            run(`change the match for ${name}`, () =>
+              api.updateCrate({ action: 'choose', id: item.id, videoId }),
+            );
           }}
         />
       )}
@@ -98,12 +105,22 @@ function MatchSummary({ candidate }: { candidate: Candidate }) {
       {candidate.thumbnailUrl && <img src={candidate.thumbnailUrl} alt="" width={40} height={40} />}
       <div>
         <CandidateText candidate={candidate} />{' '}
-        <a href={previewUrl(candidate.videoId)} target="_blank" rel="noreferrer">
+        <a
+          href={previewUrl(candidate.videoId)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={listenLabel(candidate)}
+        >
           Listen
         </a>
       </div>
     </div>
   );
+}
+
+function listenLabel(candidate: Candidate): string {
+  const by = candidate.artists.length > 0 ? ` by ${candidate.artists.join(', ')}` : '';
+  return `Listen to ${candidate.title}${by} on YouTube Music`;
 }
 
 function CandidateText({ candidate }: { candidate: Candidate }) {
@@ -185,7 +202,12 @@ function CandidatePicker({
             />
             <CandidateText candidate={candidate} />
           </label>{' '}
-          <a href={previewUrl(candidate.videoId)} target="_blank" rel="noreferrer">
+          <a
+            href={previewUrl(candidate.videoId)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={listenLabel(candidate)}
+          >
             Listen
           </a>
         </div>
