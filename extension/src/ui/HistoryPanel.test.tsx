@@ -85,9 +85,11 @@ describe('HistoryPanel', () => {
 
     api.scanLibrary.mockRejectedValueOnce(new Error('Set the output folder in Settings first.'));
     await user.click(scan);
-    expect(await screen.findByText('Set the output folder in Settings first.')).toHaveClass(
-      'error',
-    );
+    expect(
+      await screen.findByText(
+        "Couldn't scan your folder: Set the output folder in Settings first.",
+      ),
+    ).toHaveClass('error');
   });
 
   it('shows that a scan is running', async () => {
@@ -126,13 +128,19 @@ describe('HistoryPanel', () => {
 
   it('downloads a song again', async () => {
     const { api, user } = renderPanel([downloaded(WATER)]);
-    await user.click(await screen.findByRole('button', { name: 'Download again' }));
+    await user.click(await screen.findByRole('button', { name: 'Download again: Water - Tyla' }));
     expect(api.redownload).toHaveBeenCalledWith(['water|tyla']);
     expect(await screen.findByText('Added to your crate.')).toBeInTheDocument();
 
     api.redownload.mockResolvedValueOnce({ added: 0, duplicates: 1, owned: 0, similar: 0 });
-    await user.click(screen.getByRole('button', { name: 'Download again' }));
+    await user.click(screen.getByRole('button', { name: 'Download again: Water - Tyla' }));
     expect(await screen.findByText("It's already in your crate.")).toBeInTheDocument();
+
+    api.redownload.mockRejectedValueOnce(new Error('worker gone'));
+    await user.click(screen.getByRole('button', { name: 'Download again: Water - Tyla' }));
+    expect(await screen.findByText("Couldn't add the song to your crate: worker gone")).toHaveClass(
+      'error',
+    );
   });
 
   it('removes a song from the history and refreshes', async () => {

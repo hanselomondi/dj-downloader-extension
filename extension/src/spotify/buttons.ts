@@ -49,6 +49,7 @@ ${BUTTON} {
   cursor: pointer;
 }
 ${BUTTON}:hover:not(:disabled) { background: #1ed760; color: #000; }
+${BUTTON}:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 ${BUTTON}:disabled { border-color: transparent; color: #b3b3b3; cursor: default; }
 ${BUTTON}[data-state="error"] { border-color: #f3727f; color: #f3727f; }
 `;

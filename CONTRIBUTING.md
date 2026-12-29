@@ -45,6 +45,8 @@ Common commands:
 
 The first E2E run needs a browser: `pnpm exec playwright install chromium`. E2E tests run on Linux and use a fake helper, so you don't need the real one installed.
 
+Regenerate the README screenshots and hero GIF from the built extension with `pnpm docs:screenshots` (from the repo root; needs ffmpeg).
+
 ## Standards every change must meet
 
 CI enforces all of these; a pull request can't merge until the **CI gate** check passes.

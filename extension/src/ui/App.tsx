@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { type HelperStatus } from '../lib/status';
 import { type PanelApi } from './api';
 import { CratePanel } from './CratePanel';
+import { HelperSetup } from './HelperSetup';
 import { HelperStatusCard } from './HelperStatusCard';
 import { HistoryPanel } from './HistoryPanel';
 import { describeStatus } from './helperStatusText';
@@ -16,12 +17,15 @@ type TabId = 'crate' | 'import' | 'history' | 'settings';
 export function App({ api }: { api: PanelApi }) {
   const [tab, setTab] = useState<TabId>('crate');
   const [status, setStatus] = useState<HelperStatus | null>(null);
+  const [checking, setChecking] = useState(true);
   const items = useCrate(api);
 
   useEffect(() => {
     let live = true;
     void api.getHelperStatus().then((found) => {
-      if (live) setStatus(found);
+      if (!live) return;
+      setStatus(found);
+      setChecking(false);
     });
     return () => {
       live = false;
@@ -29,20 +33,27 @@ export function App({ api }: { api: PanelApi }) {
   }, [api]);
 
   const recheck = useCallback(() => {
-    setStatus(null);
-    void api.getHelperStatus().then(setStatus);
+    setChecking(true);
+    void api.getHelperStatus().then((found) => {
+      setStatus(found);
+      setChecking(false);
+    });
   }, [api]);
 
-  const text = describeStatus(status);
+  const text = checking ? describeStatus(null) : describeStatus(status);
+  const helperReady = !checking && status?.state === 'connected';
+  const firstRun = status?.state === 'not-installed' && items?.length === 0;
   const tabs: TabDefinition<TabId>[] = [
     {
       id: 'crate',
       label: items?.length ? `Crate (${String(items.length)})` : 'Crate',
-      content: (
+      content: firstRun ? (
+        <HelperSetup checking={checking} onRecheck={recheck} />
+      ) : (
         <CratePanel
           items={items}
           api={api}
-          helperReady={status?.state === 'connected'}
+          helperReady={helperReady}
           onImport={() => {
             setTab('import');
           }}
@@ -53,7 +64,7 @@ export function App({ api }: { api: PanelApi }) {
     {
       id: 'history',
       label: 'History',
-      content: <HistoryPanel api={api} helperReady={status?.state === 'connected'} />,
+      content: <HistoryPanel api={api} helperReady={helperReady} />,
     },
     {
       id: 'settings',
@@ -63,7 +74,7 @@ export function App({ api }: { api: PanelApi }) {
           <section aria-labelledby="helper-heading">
             <h2 id="helper-heading">Helper</h2>
             <HelperStatusCard
-              status={status}
+              status={checking ? null : status}
               extensionVersion={api.extensionVersion}
               onRecheck={recheck}
             />

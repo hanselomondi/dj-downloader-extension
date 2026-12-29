@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:md": "markdownlint-cli2",
+    "docs:screenshots": "pnpm --dir extension docs:screenshots",
     "prepare": "lefthook install"
   },
   "devDependencies": {

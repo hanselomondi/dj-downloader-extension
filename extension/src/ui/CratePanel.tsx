@@ -4,7 +4,7 @@ import { chosenCandidate, type CrateItem } from '../lib/crate';
 import { isConfident } from '../lib/matching';
 import { type PanelApi } from './api';
 import { CrateRow } from './CrateRow';
-import { plural } from './format';
+import { errorMessage, plural } from './format';
 
 interface CratePanelProps {
   items: CrateItem[] | null;
@@ -36,10 +36,10 @@ export function CratePanel({ items, api, helperReady, onImport }: CratePanelProp
     );
   }
 
-  function run(change: () => Promise<unknown>) {
+  function run(action: string, change: () => Promise<unknown>) {
     setNotice(null);
     change().catch((error: unknown) => {
-      setNotice(`Something went wrong: ${error instanceof Error ? error.message : String(error)}`);
+      setNotice(`Couldn't ${action}: ${errorMessage(error)}`);
     });
   }
 
@@ -53,7 +53,7 @@ export function CratePanel({ items, api, helperReady, onImport }: CratePanelProp
 
   function startDownloads(ids?: string[]) {
     setConfirming(false);
-    run(async () => {
+    run('start the downloads', async () => {
       const { problem } = await api.startDownloads(ids);
       if (problem) setNotice(problem);
     });
@@ -68,7 +68,7 @@ export function CratePanel({ items, api, helperReady, onImport }: CratePanelProp
           type="button"
           disabled={!helperReady || unmatched === 0}
           onClick={() => {
-            run(() => api.updateCrate({ action: 'match' }));
+            run('find matches', () => api.updateCrate({ action: 'match' }));
           }}
         >
           Find matches{unmatched > 0 && ` (${String(unmatched)})`}
@@ -89,7 +89,7 @@ export function CratePanel({ items, api, helperReady, onImport }: CratePanelProp
           <button
             type="button"
             onClick={() => {
-              run(() => api.updateCrate({ action: 'clearDone' }));
+              run('clear finished songs', () => api.updateCrate({ action: 'clearDone' }));
             }}
           >
             Clear finished ({finished})

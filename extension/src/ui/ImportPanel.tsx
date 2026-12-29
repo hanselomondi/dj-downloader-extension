@@ -3,7 +3,7 @@ import { type SyntheticEvent, useId, useState } from 'react';
 import { type AddResult } from '../lib/crate';
 import { parseSongList, type SkippedLine } from '../lib/parser';
 import { type PanelApi } from './api';
-import { plural } from './format';
+import { errorMessage, plural } from './format';
 
 interface Outcome extends AddResult {
   skipped: SkippedLine[];
@@ -25,7 +25,7 @@ export function ImportPanel({ api }: { api: PanelApi }) {
     setError(null);
     setOutcome(null);
     if (tracks.length === 0 && skipped.length === 0) {
-      setError('Paste at least one song.');
+      setError('Paste at least one song, one per line, as Song - Artist.');
       return;
     }
     let result: AddResult = { added: 0, duplicates: 0, owned: 0, similar: 0 };
@@ -34,9 +34,7 @@ export function ImportPanel({ api }: { api: PanelApi }) {
       try {
         result = await api.addTracks(tracks);
       } catch (failure) {
-        setError(
-          `Couldn't add the songs: ${failure instanceof Error ? failure.message : String(failure)}`,
-        );
+        setError(`Couldn't add songs to your crate: ${errorMessage(failure)}`);
         return;
       } finally {
         setBusy(false);
@@ -48,7 +46,7 @@ export function ImportPanel({ api }: { api: PanelApi }) {
   }
 
   return (
-    <form className="import" onSubmit={(event) => void onSubmit(event)} noValidate>
+    <form className="import" onSubmit={(event) => void onSubmit(event)} noValidate aria-busy={busy}>
       <label htmlFor={`${id}-list`}>Song list</label>
       <p id={`${id}-hint`} className="hint">
         One song per line, as Song - Artist. Markdown bullets and checkboxes are fine.

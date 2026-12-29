@@ -49,7 +49,7 @@ test('remembers downloads and skips them next time', async ({ context, extension
 
   // Download again puts it back in the crate regardless.
   await page.getByRole('tab', { name: 'History' }).click();
-  await page.getByRole('button', { name: 'Download again' }).click();
+  await page.getByRole('button', { name: 'Download again: Water - Tyla' }).click();
   await expect(page.getByText('Added to your crate.')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Crate (1)' })).toBeVisible();
 });
