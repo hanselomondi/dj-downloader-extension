@@ -18,6 +18,9 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@eslint/js'
         update-types: [version-update:semver-major]
+      # Must match the Node major in .nvmrc; bump both together by hand.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: uv
     directory: /helper

@@ -1,6 +1,6 @@
 {
   "name": "cratedigger-extension",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "CrateDigger Chrome extension: collect songs, match them on YouTube Music and download them named and tagged.",
   "license": "MIT",
@@ -12,12 +12,13 @@
     "postinstall": "wxt prepare",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
-    "format:check": "prettier --check .",
+    "format": "prettier --write . --ignore-path ../.prettierignore --ignore-path ../.gitignore",
+    "format:check": "prettier --check . --ignore-path ../.prettierignore --ignore-path ../.gitignore",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
-    "docs:screenshots": "playwright test --grep @screenshot"
+    "docs:screenshots": "pnpm build && playwright test --grep @screenshot"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -39,6 +40,7 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",

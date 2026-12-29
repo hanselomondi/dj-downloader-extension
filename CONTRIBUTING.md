@@ -43,7 +43,9 @@ Common commands:
 | Type check            | `pnpm typecheck`                                    | `uv run mypy`                      |
 | End-to-end tests      | `pnpm build && pnpm e2e`                            | —                                  |
 
-The first E2E run needs a browser: `pnpm exec playwright install chromium`.
+The first E2E run needs a browser: `pnpm exec playwright install chromium`. E2E tests run on Linux and use a fake helper, so you don't need the real one installed.
+
+Regenerate the README screenshots and hero GIF from the built extension with `pnpm docs:screenshots` (from the repo root; needs ffmpeg).
 
 ## Standards every change must meet
 
@@ -52,14 +54,14 @@ CI enforces all of these; a pull request can't merge until the **CI gate** check
 - **100% test coverage** (lines, branches, functions) for the extension's `src/` and the whole helper. If CI fails on coverage, the job summary lists the files and line numbers that aren't covered. Add tests rather than exclusions.
   - The only code excluded is thin glue in `extension/entrypoints/` that just wires Chrome APIs to code in `src/`. It's tested end to end with Playwright instead. Keep logic out of entrypoints.
 - **Lint and format clean:** ESLint (strict, type-checked), Prettier, Ruff and mypy `--strict`, with zero warnings.
-- **Tests don't touch the network:** fake YouTube and Spotify at module boundaries. Tests that genuinely need the network are marked `@pytest.mark.network` and don't run in CI.
+- **Tests don't touch the network:** fake YouTube and Spotify at module boundaries. Tests that genuinely need the network are marked `@pytest.mark.network` and don't run in CI; run them before touching search or download code with `uv run pytest -m network --no-cov`.
 - **Docs stay current:** if you change behaviour users see, update the README or `docs/`. If you change messages between the extension and helper, update [docs/protocol.md](docs/protocol.md).
 
 The git hooks run formatting, lint and commit-message checks on each commit, so most problems are caught before you push.
 
 ## Commits and pull requests
 
-1. Fork the repository and create a branch from `main`: `feat/history-export`, `fix/feat-parsing`, `docs/windows-install`.
+1. Fork the repository and create a branch from **`develop`** (the default branch; `main` only receives releases): `feat/history-export`, `fix/feat-parsing`, `docs/windows-install`.
 2. Write commits using [Conventional Commits](https://www.conventionalcommits.org/):
 
    ```text
@@ -70,7 +72,7 @@ The git hooks run formatting, lint and commit-message checks on each commit, so 
    - **Scopes** (optional): `extension`, `helper`, `ci`, `docs`, `deps`, `release`, `repo`.
    - A breaking change adds `!` (`feat(helper)!: …`) and a `BREAKING CHANGE:` footer explaining how to migrate.
 
-3. Open a pull request against `main` and fill in the template. **The PR title must also follow Conventional Commits.** PRs are squash-merged, so the title becomes the commit on `main` and decides the next version number and changelog entry.
+3. Open a pull request into **`develop`** and fill in the template. **The PR title must also follow Conventional Commits.** PRs are squash-merged, so the title becomes the commit on `develop` and decides the next version number and changelog entry.
 4. Make sure the **CI gate** is green and resolve all review conversations.
 
 Keep PRs small and focused. One feature or fix per PR is easier to review and to revert.

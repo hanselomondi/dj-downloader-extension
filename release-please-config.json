@@ -17,6 +17,7 @@
   "packages": {
     ".": {
       "release-type": "simple",
+      "initial-version": "0.1.0",
       "package-name": "cratedigger",
       "extra-files": [
         { "type": "json", "path": "extension/package.json", "jsonpath": "$.version" },

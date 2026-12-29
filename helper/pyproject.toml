@@ -1,6 +1,6 @@
 [project]
 name = "cratedigger-helper"
-version = "0.0.0" # x-release-please-version
+version = "0.1.0" # x-release-please-version
 description = "Local helper for the CrateDigger Chrome extension: searches YouTube Music, downloads, converts and tags songs."
 readme = "README.md"
 license = "MIT"
@@ -12,7 +12,11 @@ classifiers = [
   "Operating System :: OS Independent",
   "Topic :: Multimedia :: Sound/Audio",
 ]
-dependencies = []
+dependencies = [
+    "yt-dlp-ejs>=0.9.0",
+    "yt-dlp[deno]>=2026.12.12",
+    "ytmusicapi>=1.12.4",
+]
 
 [project.scripts]
 cratedigger-helper = "cratedigger_helper.main:main"
@@ -22,11 +26,12 @@ Homepage = "https://github.com/hanselomondi/dj-downloader-extension"
 Issues = "https://github.com/hanselomondi/dj-downloader-extension/issues"
 
 [build-system]
-requires = ["uv_build>=0.11,<0.12"]
+requires = ["uv_build>=0.11,<0.15"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "coverage-conditional-plugin>=0.9.0",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -56,6 +61,11 @@ strict = true
 python_version = "3.12"
 files = ["src", "tests"]
 
+[[tool.mypy.overrides]]
+# yt-dlp ships no type hints; its few entry points are wrapped in typed Protocols.
+module = ["yt_dlp", "yt_dlp.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = [
@@ -71,6 +81,13 @@ markers = ["network: hits the real network; run manually with `-m network`"]
 [tool.coverage.run]
 source = ["cratedigger_helper"]
 branch = true
+plugins = ["coverage_conditional_plugin"]
+
+[tool.coverage.coverage_conditional_plugin.rules]
+# Windows-only code (the registry) is excluded from coverage on other OSes only.
+# The Windows CI job runs and measures it, so every OS still reaches 100%.
+no-cover-unless-windows = "sys_platform != 'win32'"
+no-cover-if-windows = "sys_platform == 'win32'"
 
 [tool.coverage.report]
 show_missing = true
